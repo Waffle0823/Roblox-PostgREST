@@ -30,6 +30,8 @@ export default class FilterBuilder {
 				operator: "eq",
 				value,
 			};
+
+			return;
 		} else {
 			return {
 				all: (column: string, value: unknown[]) => {
@@ -114,7 +116,7 @@ export default class FilterBuilder {
 		};
 	}
 
-	public in(column: string, value: undefined[]): void;
+	public in(column: string, value: unknown[]): void;
 	public in(): {
 		all: (column: string, value: unknown[]) => void;
 		any: (column: string, value: unknown[]) => void;
@@ -133,6 +135,8 @@ export default class FilterBuilder {
 				operator: "in",
 				value,
 			};
+
+			return;
 		} else {
 			return {
 				all: (column: string, value: unknown[]) => {
@@ -143,15 +147,6 @@ export default class FilterBuilder {
 				},
 			};
 		}
-
-		return {
-			all: (column: string, value: unknown[]) => {
-				this.all("in", column, value);
-			},
-			any: (column: string, value: unknown[]) => {
-				this.any("in", column, value);
-			},
-		};
 	}
 
 	public is(column: string, value: unknown): void {
@@ -282,6 +277,7 @@ export default class FilterBuilder {
 		};
 	}
 
+	/** @internal */
 	_get() {
 		return this.param;
 	}
