@@ -302,9 +302,33 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public all(column: string, value: unknown[]) {
+	public inAll(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.in().all(column, value);
+		this.params.push(filterBuilder._get());
+
+		return this;
+	}
+
+	public eqAll(column: string, value: unknown[]): QueryBuilder {
+		const filterBuilder = new FilterBuilder();
+		filterBuilder.eq().all(column, value);
+		this.params.push(filterBuilder._get());
+
+		return this;
+	}
+
+	public inAny(column: string, value: unknown[]): QueryBuilder {
+		const filterBuilder = new FilterBuilder();
+		filterBuilder.in().any(column, value);
+		this.params.push(filterBuilder._get());
+
+		return this;
+	}
+
+	public eqAny(column: string, value: unknown[]): QueryBuilder {
+		const filterBuilder = new FilterBuilder();
+		filterBuilder.eq().any(column, value);
 		this.params.push(filterBuilder._get());
 
 		return this;
