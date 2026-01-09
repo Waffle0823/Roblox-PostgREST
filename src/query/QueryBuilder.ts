@@ -39,12 +39,12 @@ export default class QueryBuilder {
 		this.postgrestRequest = new PostgrestRequest(this.baseUrl, this.token);
 	}
 
-	public select(columns: string = "*") {
+	public select(columns: string = "*"): QueryBuilder {
 		this.selectColumns = columns;
 		return this;
 	}
 
-	public order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }) {
+	public order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }): QueryBuilder {
 		const ascending = options?.ascending ?? true;
 		const nullsFirst = options?.nullsFirst;
 
@@ -57,23 +57,23 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public limit(count: number) {
+	public limit(count: number): QueryBuilder {
 		this.limitValue = count;
 		return this;
 	}
 
-	public offset(count: number) {
+	public offset(count: number): QueryBuilder {
 		this.offsetValue = count;
 		return this;
 	}
 
-	public range(from: number, to: number) {
+	public range(from: number, to: number): QueryBuilder {
 		this.rangeStart = from;
 		this.rangeEnd = to;
 		return this;
 	}
 
-	public eq(column: string, value: unknown) {
+	public eq(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.eq(column, value);
 		this.params.push(filterBuilder._get());
@@ -81,7 +81,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public gt(column: string, value: unknown) {
+	public gt(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.gt(column, value);
 		this.params.push(filterBuilder._get());
@@ -89,7 +89,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public gte(column: string, value: unknown) {
+	public gte(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.gte(column, value);
 		this.params.push(filterBuilder._get());
@@ -97,7 +97,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public lt(column: string, value: unknown) {
+	public lt(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.lt(column, value);
 		this.params.push(filterBuilder._get());
@@ -105,7 +105,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public lte(column: string, value: unknown) {
+	public lte(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.lte(column, value);
 		this.params.push(filterBuilder._get());
@@ -113,7 +113,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public neq(column: string, value: unknown) {
+	public neq(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.neq(column, value);
 		this.params.push(filterBuilder._get());
@@ -121,7 +121,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public like(column: string, value: unknown) {
+	public like(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.like(column, value);
 		this.params.push(filterBuilder._get());
@@ -129,7 +129,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public ilike(column: string, value: unknown) {
+	public ilike(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.ilike(column, value);
 		this.params.push(filterBuilder._get());
@@ -137,7 +137,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public match(column: string, value: unknown) {
+	public match(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.match(column, value);
 		this.params.push(filterBuilder._get());
@@ -145,7 +145,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public imatch(column: string, value: unknown) {
+	public imatch(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.imatch(column, value);
 		this.params.push(filterBuilder._get());
@@ -153,7 +153,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public in(column: string, value: unknown[]) {
+	public in(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.in(column, value);
 		this.params.push(filterBuilder._get());
@@ -161,7 +161,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public is(column: string, value: unknown) {
+	public is(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.is(column, value);
 		this.params.push(filterBuilder._get());
@@ -169,7 +169,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public isdistinct(column: string, value: unknown) {
+	public isdistinct(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.isdistinct(column, value);
 		this.params.push(filterBuilder._get());
@@ -177,7 +177,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public fts(column: string, value: unknown) {
+	public fts(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.fts(column, value);
 		this.params.push(filterBuilder._get());
@@ -185,7 +185,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public plfts(column: string, value: unknown) {
+	public plfts(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.plfts(column, value);
 		this.params.push(filterBuilder._get());
@@ -193,7 +193,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public phfts(column: string, value: unknown) {
+	public phfts(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.phfts(column, value);
 		this.params.push(filterBuilder._get());
@@ -201,7 +201,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public wfts(column: string, value: unknown) {
+	public wfts(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.wfts(column, value);
 		this.params.push(filterBuilder._get());
@@ -209,7 +209,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public cs(column: string, value: unknown[]) {
+	public cs(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.cs(column, value);
 		this.params.push(filterBuilder._get());
@@ -217,7 +217,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public cd(column: string, value: unknown[]) {
+	public cd(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.cd(column, value);
 		this.params.push(filterBuilder._get());
@@ -225,7 +225,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public ov(column: string, value: unknown[]) {
+	public ov(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.ov(column, value);
 		this.params.push(filterBuilder._get());
@@ -233,7 +233,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public sl(column: string, value: unknown[]) {
+	public sl(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.sl(column, value);
 		this.params.push(filterBuilder._get());
@@ -241,7 +241,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public sr(column: string, value: unknown[]) {
+	public sr(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.sr(column, value);
 		this.params.push(filterBuilder._get());
@@ -249,7 +249,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public nxr(column: string, value: unknown[]) {
+	public nxr(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.nxr(column, value);
 		this.params.push(filterBuilder._get());
@@ -257,7 +257,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public nxl(column: string, value: unknown[]) {
+	public nxl(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.nxl(column, value);
 		this.params.push(filterBuilder._get());
@@ -265,7 +265,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public adj(column: string, value: unknown[]) {
+	public adj(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.adj(column, value);
 		this.params.push(filterBuilder._get());
@@ -287,10 +287,11 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public or(fns: ((f: FilterBuilder) => FilterBuilderParam)[]): QueryBuilder {
+	public or(fns: ((f: FilterBuilder) => void)[]): QueryBuilder {
 		const children = fns.map((fn) => {
-			const fb = new FilterBuilder();
-			return fn(fb);
+			const filterBuilder = new FilterBuilder();
+			fn(filterBuilder);
+			return filterBuilder._get();
 		});
 
 		this.params.push({
