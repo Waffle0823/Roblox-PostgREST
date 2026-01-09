@@ -1,3 +1,4 @@
+import PostgrestRequest from "../request/PostgrestRequest";
 import FilterBuilder, { FilterBuilderParam } from "./FilterBuilder";
 
 interface QueryBuilderParam {
@@ -6,11 +7,70 @@ interface QueryBuilderParam {
 	value: unknown;
 }
 
+interface ExecuteOptions {
+	count?: "exact" | "planned" | "estimated";
+	head?: boolean;
+}
+
+interface ExecuteResponse<T> {
+	data: T[] | undefined;
+	error: string | undefined;
+	count: number | undefined;
+	status: number;
+	statusMessage: string;
+}
+
 export default class QueryBuilder {
 	private params: QueryBuilderParam[] = [];
+	private selectColumns: string = "*";
+	private orderColumns: string[] = [];
+	private limitValue?: number;
+	private offsetValue?: number;
+	private rangeStart?: number;
+	private rangeEnd?: number;
+	private postgrestRequest: PostgrestRequest;
 
-	constructor(baseUrl: string, token: string, schema: string, tableName: string) {
-		// TODO: Implement query builder functionality
+	constructor(
+		private baseUrl: string,
+		private token: string,
+		private schema: string,
+		private tableName: string,
+	) {
+		this.postgrestRequest = new PostgrestRequest(this.baseUrl, this.token);
+	}
+
+	public select(columns: string = "*") {
+		this.selectColumns = columns;
+		return this;
+	}
+
+	public order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }) {
+		const ascending = options?.ascending ?? true;
+		const nullsFirst = options?.nullsFirst;
+
+		let orderStr = `${column}.${ascending ? "asc" : "desc"}`;
+		if (nullsFirst !== undefined) {
+			orderStr += `.nulls${nullsFirst ? "first" : "last"}`;
+		}
+
+		this.orderColumns.push(orderStr);
+		return this;
+	}
+
+	public limit(count: number) {
+		this.limitValue = count;
+		return this;
+	}
+
+	public offset(count: number) {
+		this.offsetValue = count;
+		return this;
+	}
+
+	public range(from: number, to: number) {
+		this.rangeStart = from;
+		this.rangeEnd = to;
+		return this;
 	}
 
 	public eq(column: string, value: unknown) {
@@ -248,5 +308,151 @@ export default class QueryBuilder {
 		this.params.push(filterBuilder._get());
 
 		return this;
+	}
+
+	private buildQueryString(): string {
+		const params: string[] = [];
+
+		if (this.selectColumns !== undefined && this.selectColumns !== "") {
+			params.push(`select=${this.selectColumns}`);
+		}
+
+		for (const param of this.params) {
+			if (param.operator === "or") {
+				const orConditions = (param.value as FilterBuilderParam[])
+					.map((p) => this.formatFilterValue(p))
+					.join(",");
+				params.push(`or=(${orConditions})`);
+			} else {
+				const key = param.column;
+				const value = this.formatFilterValue(param);
+				params.push(`${key}=${value}`);
+			}
+		}
+
+		if (this.orderColumns.size() > 0) {
+			params.push(`order=${this.orderColumns.join(",")}`);
+		}
+
+		if (this.limitValue !== undefined) {
+			params.push(`limit=${this.limitValue}`);
+		}
+
+		if (this.offsetValue !== undefined) {
+			params.push(`offset=${this.offsetValue}`);
+		}
+
+		return params.size() > 0 ? `${this.tableName}?${params.join("&")}` : this.tableName;
+	}
+
+	private formatFilterValue(param: FilterBuilderParam | QueryBuilderParam): string {
+		const { operator, value } = param;
+
+		if (typeOf(value) === "table") {
+			const arrayValue = value as unknown[];
+			const formattedValues: string[] = [];
+			for (const v of arrayValue) {
+				if (typeIs(v, "string")) {
+					formattedValues.push(`"${v}"`);
+				} else {
+					formattedValues.push(tostring(v));
+				}
+			}
+			const formattedArray = formattedValues.join(",");
+			return `${operator}.(${formattedArray})`;
+		}
+
+		if (value === undefined) {
+			return `${operator}.null`;
+		}
+
+		if (typeIs(value, "boolean")) {
+			return `${operator}.${value}`;
+		}
+
+		if (typeIs(value, "string")) {
+			return `${operator}.${value}`;
+		}
+
+		return `${operator}.${value}`;
+	}
+
+	public execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T> {
+		const path = this.buildQueryString();
+
+		let prefer = "";
+		if (options?.count) {
+			prefer = `count=${options.count}`;
+		}
+		if (this.rangeStart !== undefined && this.rangeEnd !== undefined) {
+			prefer += (prefer.size() > 0 ? "," : "") + `range=${this.rangeStart}-${this.rangeEnd}`;
+		}
+
+		const response = this.postgrestRequest.request<T[]>(options?.head ? "HEAD" : "GET", path, undefined, {
+			accept: "application/json",
+			prefer: prefer.size() > 0 ? prefer : undefined,
+		});
+
+		let count: number | undefined = undefined;
+
+		const contentRange =
+			response.Headers["content-range"] !== undefined && response.Headers["content-range"] !== ""
+				? response.Headers["content-range"]
+				: response.Headers["Content-Range"];
+		if (contentRange !== undefined && contentRange !== "") {
+			const matches = contentRange.match("/(%d+|%*)") as string[];
+			if (matches !== undefined && matches[1] !== undefined && matches[1] !== "*") {
+				const parsed = tonumber(matches[1]);
+				count = parsed !== undefined ? parsed : undefined;
+			}
+		}
+
+		if (!response.Success) {
+			return {
+				data: undefined,
+				error: response.StatusMessage,
+				count,
+				status: response.StatusCode,
+				statusMessage: response.StatusMessage,
+			};
+		}
+
+		return {
+			data: response.Body,
+			error: undefined,
+			count,
+			status: response.StatusCode,
+			statusMessage: response.StatusMessage,
+		};
+	}
+
+	public single<T = unknown>(): ExecuteResponse<T> {
+		const result = this.limit(1).execute<T>();
+
+		const singleData = result.data && result.data.size() > 0 ? result.data[0] : undefined;
+
+		return {
+			...result,
+			data: singleData,
+		} as ExecuteResponse<T>;
+	}
+
+	public maybeSingle<T = unknown>(): ExecuteResponse<T> {
+		const result = this.limit(2).execute<T>();
+
+		if (result.data && result.data.size() > 1) {
+			return {
+				...result,
+				data: undefined,
+				error: "Multiple rows returned",
+			} as ExecuteResponse<T>;
+		}
+
+		const singleData = result.data && result.data.size() > 0 ? result.data[0] : undefined;
+
+		return {
+			...result,
+			data: singleData,
+		} as ExecuteResponse<T>;
 	}
 }
