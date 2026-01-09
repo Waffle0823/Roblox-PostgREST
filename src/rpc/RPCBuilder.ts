@@ -1,5 +1,10 @@
 export default class RPCBuilder {
-	constructor(baseUrl: string, token: string, schema: string, functionName: string) {
+	constructor(
+		private baseUrl: string,
+		private token: string,
+		private schema: string,
+		private functionName: string,
+	) {
 		// TODO: Implement RPC functionality
 	}
 }
