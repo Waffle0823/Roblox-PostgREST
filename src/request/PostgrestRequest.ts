@@ -16,13 +16,10 @@ export interface PostgrestResponse<T> {
 }
 
 export default class PostgrestRequest {
-	private baseUrl: string;
-	private token: string;
-
-	constructor(baseUrl: string, token: string) {
-		this.baseUrl = baseUrl;
-		this.token = token;
-	}
+	constructor(
+		private baseUrl: string,
+		private token: string,
+	) {}
 
 	public request<T = unknown>(
 		method: Method,
