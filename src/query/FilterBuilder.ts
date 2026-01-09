@@ -11,27 +11,35 @@ export default class FilterBuilder {
 		value: undefined,
 	};
 
+	public eq(column: string, value: unknown): void;
+	public eq(): {
+		all: (column: string, value: unknown[]) => void;
+		any: (column: string, value: unknown[]) => void;
+	};
+
 	public eq(
-		column: string,
-		value: unknown,
-	): {
+		column?: string,
+		value?: unknown,
+	): void | {
 		all: (column: string, value: unknown[]) => void;
 		any: (column: string, value: unknown[]) => void;
 	} {
-		this.param = {
-			column,
-			operator: "eq",
-			value,
-		};
-
-		return {
-			all: (column: string, value: unknown[]) => {
-				this.all("eq", column, value);
-			},
-			any: (column: string, value: unknown[]) => {
-				this.any("eq", column, value);
-			},
-		};
+		if (column !== undefined && column !== "" && value !== undefined) {
+			this.param = {
+				column,
+				operator: "eq",
+				value,
+			};
+		} else {
+			return {
+				all: (column: string, value: unknown[]) => {
+					this.all("eq", column, value);
+				},
+				any: (column: string, value: unknown[]) => {
+					this.any("eq", column, value);
+				},
+			};
+		}
 	}
 
 	public gt(column: string, value: unknown): void {
@@ -106,18 +114,35 @@ export default class FilterBuilder {
 		};
 	}
 
+	public in(column: string, value: undefined[]): void;
+	public in(): {
+		all: (column: string, value: unknown[]) => void;
+		any: (column: string, value: unknown[]) => void;
+	};
+
 	public in(
-		column: string,
-		value: unknown[],
-	): {
+		column?: string,
+		value?: unknown[],
+	): void | {
 		all: (column: string, value: unknown[]) => void;
 		any: (column: string, value: unknown[]) => void;
 	} {
-		this.param = {
-			column,
-			operator: "in",
-			value,
-		};
+		if (column !== undefined && column !== "" && value !== undefined) {
+			this.param = {
+				column,
+				operator: "in",
+				value,
+			};
+		} else {
+			return {
+				all: (column: string, value: unknown[]) => {
+					this.all("in", column, value);
+				},
+				any: (column: string, value: unknown[]) => {
+					this.any("in", column, value);
+				},
+			};
+		}
 
 		return {
 			all: (column: string, value: unknown[]) => {
