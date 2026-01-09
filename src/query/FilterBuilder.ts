@@ -11,37 +11,12 @@ export default class FilterBuilder {
 		value: undefined,
 	};
 
-	public eq(column: string, value: unknown): void;
-	public eq(): {
-		all: (column: string, value: unknown[]) => void;
-		any: (column: string, value: unknown[]) => void;
-	};
-
-	public eq(
-		column?: string,
-		value?: unknown,
-	): void | {
-		all: (column: string, value: unknown[]) => void;
-		any: (column: string, value: unknown[]) => void;
-	} {
-		if (column !== undefined && column !== "" && value !== undefined) {
-			this.param = {
-				column,
-				operator: "eq",
-				value,
-			};
-
-			return;
-		} else {
-			return {
-				all: (column: string, value: unknown[]) => {
-					this.all("eq", column, value);
-				},
-				any: (column: string, value: unknown[]) => {
-					this.any("eq", column, value);
-				},
-			};
-		}
+	public eq(column: string, value: unknown): void {
+		this.param = {
+			column,
+			operator: "eq",
+			value,
+		};
 	}
 
 	public gt(column: string, value: unknown): void {
