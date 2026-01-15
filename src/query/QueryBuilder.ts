@@ -20,7 +20,28 @@ interface ExecuteResponse<T> {
 	statusMessage: string;
 }
 
-export default class QueryBuilder {
+enum PaginationMethod {
+	None,
+	LimitOffset,
+	Range,
+}
+
+type QueryBuilderWithoutPagination = Omit<QueryBuilder, "limit" | "offset" | "range"> & {
+	limit(count: number): QueryBuilderWithLimitOffset;
+	offset(count: number): QueryBuilderWithLimitOffset;
+	range(from: number, to: number): QueryBuilderWithRange;
+};
+
+type QueryBuilderWithLimitOffset = Omit<QueryBuilder, "range"> & {
+	limit(count: number): QueryBuilderWithLimitOffset;
+	offset(count: number): QueryBuilderWithLimitOffset;
+};
+
+type QueryBuilderWithRange = Omit<QueryBuilder, "limit" | "offset"> & {
+	range(from: number, to: number): QueryBuilderWithRange;
+};
+
+export default class QueryBuilder implements QueryBuilderWithoutPagination {
 	private params: QueryBuilderParam[] = [];
 	private selectColumns: string = "*";
 	private orderColumns: string[] = [];
@@ -28,6 +49,7 @@ export default class QueryBuilder {
 	private offsetValue?: number;
 	private rangeStart?: number;
 	private rangeEnd?: number;
+	private paginationMethod: PaginationMethod = PaginationMethod.None;
 	private postgrestRequest: PostgrestRequest;
 
 	constructor(
@@ -57,20 +79,32 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public limit(count: number): QueryBuilder {
+	public limit(count: number): QueryBuilderWithLimitOffset {
+		if (this.paginationMethod === PaginationMethod.Range) {
+			error("Cannot use limit after range. Use either limit/offset or range.");
+		}
+		this.paginationMethod = PaginationMethod.LimitOffset;
 		this.limitValue = count;
-		return this;
+		return this as unknown as QueryBuilderWithLimitOffset;
 	}
 
-	public offset(count: number): QueryBuilder {
+	public offset(count: number): QueryBuilderWithLimitOffset {
+		if (this.paginationMethod === PaginationMethod.Range) {
+			error("Cannot use offset after range. Use either limit/offset or range.");
+		}
+		this.paginationMethod = PaginationMethod.LimitOffset;
 		this.offsetValue = count;
-		return this;
+		return this as unknown as QueryBuilderWithLimitOffset;
 	}
 
-	public range(from: number, to: number): QueryBuilder {
+	public range(from: number, to: number): QueryBuilderWithRange {
+		if (this.paginationMethod === PaginationMethod.LimitOffset) {
+			error("Cannot use range after limit or offset. Use either limit/offset or range.");
+		}
+		this.paginationMethod = PaginationMethod.Range;
 		this.rangeStart = from;
 		this.rangeEnd = to;
-		return this;
+		return this as unknown as QueryBuilderWithRange;
 	}
 
 	public eq(column: string, value: unknown): QueryBuilder {
@@ -137,17 +171,17 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public match(column: string, value: unknown): QueryBuilder {
+	public match(values: Record<string, unknown>): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.match(column, value);
+		filterBuilder.match(values);
 		this.params.push(filterBuilder._get());
 
 		return this;
 	}
 
-	public imatch(column: string, value: unknown): QueryBuilder {
+	public imatch(values: Record<string, unknown>): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.imatch(column, value);
+		filterBuilder.imatch(values);
 		this.params.push(filterBuilder._get());
 
 		return this;
@@ -161,7 +195,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public is(column: string, value: unknown): QueryBuilder {
+	public is(column: string, value: undefined | boolean): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.is(column, value);
 		this.params.push(filterBuilder._get());
@@ -169,6 +203,9 @@ export default class QueryBuilder {
 		return this;
 	}
 
+	/**
+	 * @deprecated This method is rarely used. Consider using other comparison methods instead.
+	 */
 	public isdistinct(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.isdistinct(column, value);
@@ -177,33 +214,33 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public fts(column: string, value: unknown): QueryBuilder {
+	public fts(column: string, query: string, options?: { language?: string }): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.fts(column, value);
+		filterBuilder.fts(column, query, options);
 		this.params.push(filterBuilder._get());
 
 		return this;
 	}
 
-	public plfts(column: string, value: unknown): QueryBuilder {
+	public plfts(column: string, query: string, options?: { language?: string }): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.plfts(column, value);
+		filterBuilder.plfts(column, query, options);
 		this.params.push(filterBuilder._get());
 
 		return this;
 	}
 
-	public phfts(column: string, value: unknown): QueryBuilder {
+	public phfts(column: string, query: string, options?: { language?: string }): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.phfts(column, value);
+		filterBuilder.phfts(column, query, options);
 		this.params.push(filterBuilder._get());
 
 		return this;
 	}
 
-	public wfts(column: string, value: unknown): QueryBuilder {
+	public wfts(column: string, query: string, options?: { language?: string }): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.wfts(column, value);
+		filterBuilder.wfts(column, query, options);
 		this.params.push(filterBuilder._get());
 
 		return this;
@@ -287,7 +324,7 @@ export default class QueryBuilder {
 		return this;
 	}
 
-	public or(fns: ((f: FilterBuilder) => void)[]): QueryBuilder {
+	public or(...fns: ((f: FilterBuilder) => void)[]): QueryBuilder {
 		const children = fns.map((fn) => {
 			const filterBuilder = new FilterBuilder();
 			fn(filterBuilder);
@@ -305,7 +342,7 @@ export default class QueryBuilder {
 
 	public inAll(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.in().all(column, value);
+		filterBuilder.inAll(column, value);
 		this.params.push(filterBuilder._get());
 
 		return this;
@@ -313,7 +350,7 @@ export default class QueryBuilder {
 
 	public inAny(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
-		filterBuilder.in().any(column, value);
+		filterBuilder.inAny(column, value);
 		this.params.push(filterBuilder._get());
 
 		return this;

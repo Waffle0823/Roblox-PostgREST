@@ -75,56 +75,39 @@ export default class FilterBuilder {
 		};
 	}
 
-	public match(column: string, value: unknown): void {
+	public match(values: Record<string, unknown>): void {
 		this.param = {
-			column,
+			column: "",
 			operator: "match",
-			value,
+			value: values,
 		};
 	}
 
-	public imatch(column: string, value: unknown): void {
+	public imatch(values: Record<string, unknown>): void {
+		this.param = {
+			column: "",
+			operator: "imatch",
+			value: values,
+		};
+	}
+
+	public in(column: string, value: unknown[]): void {
 		this.param = {
 			column,
-			operator: "imatch",
+			operator: "in",
 			value,
 		};
 	}
 
-	public in(column: string, value: unknown[]): void;
-	public in(): {
-		all: (column: string, value: unknown[]) => void;
-		any: (column: string, value: unknown[]) => void;
-	};
-
-	public in(
-		column?: string,
-		value?: unknown[],
-	): void | {
-		all: (column: string, value: unknown[]) => void;
-		any: (column: string, value: unknown[]) => void;
-	} {
-		if (column !== undefined && column !== "" && value !== undefined) {
-			this.param = {
-				column,
-				operator: "in",
-				value,
-			};
-
-			return;
-		} else {
-			return {
-				all: (column: string, value: unknown[]) => {
-					this.all("in", column, value);
-				},
-				any: (column: string, value: unknown[]) => {
-					this.any("in", column, value);
-				},
-			};
-		}
+	public inAll(column: string, value: unknown[]): void {
+		this.all("in", column, value);
 	}
 
-	public is(column: string, value: unknown): void {
+	public inAny(column: string, value: unknown[]): void {
+		this.any("in", column, value);
+	}
+
+	public is(column: string, value: undefined | boolean): void {
 		this.param = {
 			column,
 			operator: "is",
@@ -132,6 +115,9 @@ export default class FilterBuilder {
 		};
 	}
 
+	/**
+	 * @deprecated This method is rarely used. Consider using other comparison methods instead.
+	 */
 	public isdistinct(column: string, value: unknown): void {
 		this.param = {
 			column,
@@ -140,35 +126,39 @@ export default class FilterBuilder {
 		};
 	}
 
-	public fts(column: string, value: unknown): void {
+	public fts(column: string, query: string, options?: { language?: string }): void {
+		const operator = options?.language !== undefined ? `fts(${options.language})` : "fts";
 		this.param = {
 			column,
-			operator: "fts",
-			value,
+			operator,
+			value: query,
 		};
 	}
 
-	public plfts(column: string, value: unknown): void {
+	public plfts(column: string, query: string, options?: { language?: string }): void {
+		const operator = options?.language !== undefined ? `plfts(${options.language})` : "plfts";
 		this.param = {
 			column,
-			operator: "plfts",
-			value,
+			operator,
+			value: query,
 		};
 	}
 
-	public phfts(column: string, value: unknown): void {
+	public phfts(column: string, query: string, options?: { language?: string }): void {
+		const operator = options?.language !== undefined ? `phfts(${options.language})` : "phfts";
 		this.param = {
 			column,
-			operator: "phfts",
-			value,
+			operator,
+			value: query,
 		};
 	}
 
-	public wfts(column: string, value: unknown): void {
+	public wfts(column: string, query: string, options?: { language?: string }): void {
+		const operator = options?.language !== undefined ? `wfts(${options.language})` : "wfts";
 		this.param = {
 			column,
-			operator: "wfts",
-			value,
+			operator,
+			value: query,
 		};
 	}
 
