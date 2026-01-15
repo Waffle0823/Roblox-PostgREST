@@ -453,9 +453,24 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		}
 
 		if (!response.Success) {
+			let errorMessage = response.StatusMessage;
+
+			if (response.Body !== undefined) {
+				if (typeOf(response.Body) === "table") {
+					const body = response.Body as unknown as { message?: string; error?: string };
+					if (body.message !== undefined && body.message !== "") {
+						errorMessage = body.message;
+					} else if (body.error !== undefined && body.error !== "") {
+						errorMessage = body.error;
+					}
+				} else if (typeIs(response.Body, "string") && response.Body !== "") {
+					errorMessage = response.Body as string;
+				}
+			}
+
 			return {
 				data: undefined,
-				error: response.StatusMessage,
+				error: errorMessage,
 				count,
 				status: response.StatusCode,
 				statusMessage: response.StatusMessage,
