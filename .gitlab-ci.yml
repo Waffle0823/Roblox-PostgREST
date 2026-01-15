@@ -1,5 +1,5 @@
 default:
-    image: node:latest-alpine
+    image: node:25-alpine
 
 stages:
     - deploy
