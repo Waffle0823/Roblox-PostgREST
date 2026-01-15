@@ -12,8 +12,6 @@ workflow:
 
 publish:
     stage: publish
-    dependencies:
-        - build
     script:
         - npm ci
         - echo "@${CI_PROJECT_ROOT_NAMESPACE}:registry=${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/">.npmrc
