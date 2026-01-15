@@ -10,23 +10,23 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://gitlab.waffly.xyz/rbxts/Roblox-PostgREST.git"
+    "url": "git+https://gitlab.waffly.xyz/rbxts/roblox-postgrest.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://gitlab.waffly.xyz/rbxts/Roblox-PostgREST/issues"
+    "url": "https://gitlab.waffly.xyz/rbxts/roblox-postgrest/issues"
   },
-  "homepage": "https://gitlab.waffly.xyz/rbxts/Roblox-PostgREST#readme",
+  "homepage": "https://gitlab.waffly.xyz/rbxts/roblox-postgrest#readme",
   "types": "out/index.d.ts",
   "files": [
     "out",
     "!**/*.tsbuildinfo"
   ],
   "publishConfig": {
-    "registry": "https://gitlab.waffly.xyz/api/v4/projects/35/packages/npm/"
+    "access": "public"
   },
   "devDependencies": {
     "@rbxts/compiler-types": "^3.0.0-types.0",
