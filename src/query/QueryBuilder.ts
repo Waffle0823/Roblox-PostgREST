@@ -13,7 +13,7 @@ interface ExecuteOptions {
 }
 
 interface ExecuteResponse<T> {
-	data: T[] | undefined;
+	data: T | undefined;
 	error: string | undefined;
 	count: number | undefined;
 	status: number;
@@ -422,7 +422,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return `${value}`;
 	}
 
-	public execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T> {
+	public execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T[]> {
 		const path = this.buildQueryString();
 
 		let prefer = "";
