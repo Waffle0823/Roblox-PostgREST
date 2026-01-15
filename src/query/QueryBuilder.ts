@@ -366,13 +366,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		for (const param of this.params) {
 			if (param.operator === "or") {
 				const orConditions = (param.value as FilterBuilderParam[])
-					.map((p) => this.formatFilterValue(p))
+					.map((p) => `${p.column}.${p.operator}.${this.formatValueOnly(p.value)}`)
 					.join(",");
 				params.push(`or=(${orConditions})`);
 			} else {
-				const key = param.column;
-				const value = this.formatFilterValue(param);
-				params.push(`${key}=${value}`);
+				params.push(`${param.column}=${param.operator}.${this.formatValueOnly(param.value)}`);
 			}
 		}
 
@@ -392,8 +390,10 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 	}
 
 	private formatFilterValue(param: FilterBuilderParam | QueryBuilderParam): string {
-		const { operator, value } = param;
+		return `${param.operator}.${this.formatValueOnly(param.value)}`;
+	}
 
+	private formatValueOnly(value: unknown): string {
 		if (typeOf(value) === "table") {
 			const arrayValue = value as unknown[];
 			const formattedValues: string[] = [];
@@ -404,23 +404,22 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 					formattedValues.push(tostring(v));
 				}
 			}
-			const formattedArray = formattedValues.join(",");
-			return `${operator}.(${formattedArray})`;
+			return `(${formattedValues.join(",")})`;
 		}
 
 		if (value === undefined) {
-			return `${operator}.null`;
+			return "null";
 		}
 
 		if (typeIs(value, "boolean")) {
-			return `${operator}.${value}`;
+			return `${value}`;
 		}
 
 		if (typeIs(value, "string")) {
-			return `${operator}.${value}`;
+			return `${value}`;
 		}
 
-		return `${operator}.${value}`;
+		return `${value}`;
 	}
 
 	public execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T> {
@@ -446,9 +445,9 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 				? response.Headers["content-range"]
 				: response.Headers["Content-Range"];
 		if (contentRange !== undefined && contentRange !== "") {
-			const matches = contentRange.match("/(%d+|%*)") as string[];
-			if (matches !== undefined && matches[1] !== undefined && matches[1] !== "*") {
-				const parsed = tonumber(matches[1]);
+			const [countStr] = string.match(contentRange, "/(%d+)");
+			if (countStr !== undefined && countStr !== "*") {
+				const parsed = tonumber(countStr);
 				count = parsed !== undefined ? parsed : undefined;
 			}
 		}
