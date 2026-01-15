@@ -1,5 +1,5 @@
 {
-  "name": "@waffle/roblox-postgrest",
+  "name": "@rbxts/roblox-postgrest",
   "description": "",
   "main": "out/init.lua",
   "scripts": {
