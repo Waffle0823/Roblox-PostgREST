@@ -10,23 +10,23 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://gitlab.waffly.xyz/waffle/Roblox-PostgREST.git"
+    "url": "git+https://gitlab.waffly.xyz/rbxts/Roblox-PostgREST.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://gitlab.waffly.xyz/waffle/Roblox-PostgREST/issues"
+    "url": "https://gitlab.waffly.xyz/rbxts/Roblox-PostgREST/issues"
   },
-  "homepage": "https://gitlab.waffly.xyz/waffle/Roblox-PostgREST#readme",
+  "homepage": "https://gitlab.waffly.xyz/rbxts/Roblox-PostgREST#readme",
   "types": "out/index.d.ts",
   "files": [
     "out",
     "!**/*.tsbuildinfo"
   ],
   "publishConfig": {
-    "@rbxts:registry": "${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/"
+    "@rbxts:registry": "https://gitlab.waffly.xyz/api/v4/projects/35/packages/npm/"
   },
   "devDependencies": {
     "@rbxts/compiler-types": "^3.0.0-types.0",
