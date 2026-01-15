@@ -19,5 +19,6 @@ publish:
             registry=${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/
             //${CI_SERVER_URL#https://}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}
             EOF
+        - cat .npmrc
         - npm version --no-git-tag-version ${CI_COMMIT_TAG#v}
         - npm publish --verbose
