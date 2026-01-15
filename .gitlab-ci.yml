@@ -2,7 +2,7 @@ stages:
     - publish
 
 default:
-    image: node:25-alpine
+    image: node:22-alpine
 
 workflow:
     rules:
@@ -14,12 +14,10 @@ publish:
     stage: publish
     script:
         - npm ci
-
         - |
             cat <<EOF > .npmrc
-            @${CI_PROJECT_ROOT_NAMESPACE}:registry=${CI_SERVER_URL}/api/v4/groups/${CI_PROJECT_ROOT_NAMESPACE_ID}/-/packages/npm/
-            //${CI_SERVER_URL#https://}/api/v4/groups/${CI_PROJECT_ROOT_NAMESPACE_ID}/-/packages/npm/:_authToken=${CI_JOB_TOKEN}
+            registry=${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/
+            //${CI_SERVER_URL#https://}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}
             EOF
-
         - npm version --no-git-tag-version ${CI_COMMIT_TAG#v}
         - npm publish
