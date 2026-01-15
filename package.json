@@ -26,7 +26,7 @@
     "!**/*.tsbuildinfo"
   ],
   "publishConfig": {
-    "@rbxts:registry": "https://gitlab.waffly.xyz/api/v4/projects/35/packages/npm/"
+    "registry": "https://gitlab.waffly.xyz/api/v4/projects/35/packages/npm/"
   },
   "devDependencies": {
     "@rbxts/compiler-types": "^3.0.0-types.0",
