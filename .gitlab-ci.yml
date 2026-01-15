@@ -13,8 +13,15 @@ workflow:
 publish-npm:
     stage: deploy
     script:
-        - echo "@rbxts:registry=https://${CI_SERVER_HOST}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/" > .npmrc
-        - echo "//${CI_SERVER_HOST}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}" >> .npmrc
+        # Use public npm registry
+        - echo "registry=https://registry.npmjs.org/" > .npmrc
+        # Authenticate
+        - echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" >> .npmrc
+        # Set version from tag
         - npm pkg set version="${CI_COMMIT_TAG#v}"
+        # Install dependencies
         - npm ci
+        # Publish to npm
         - npm publish
+    only:
+        - tags
