@@ -1,5 +1,6 @@
 {
   "name": "@rbxts/roblox-postgrest",
+  "version": "",
   "description": "",
   "main": "out/init.lua",
   "scripts": {
