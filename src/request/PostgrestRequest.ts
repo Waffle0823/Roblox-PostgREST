@@ -28,7 +28,7 @@ export default class PostgrestRequest {
 		options?: RequestOptions,
 	): PostgrestResponse<T> {
 		// TODO: Validate path
-		const url = `${this.baseUrl}/${path}`;
+		const url = `${this.baseUrl}/rest/v1/${path}`;
 		const headers: Record<string, string> = {};
 
 		if (body !== undefined) {
