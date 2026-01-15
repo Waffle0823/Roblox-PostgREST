@@ -26,7 +26,7 @@
     "!**/*.tsbuildinfo"
   ],
   "publishConfig": {
-    "access": "public"
+    "@rbxts:registry": "${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/"
   },
   "devDependencies": {
     "@rbxts/compiler-types": "^3.0.0-types.0",
