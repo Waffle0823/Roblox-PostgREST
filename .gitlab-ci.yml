@@ -1,5 +1,4 @@
 stages:
-    - build
     - publish
 
 default:
@@ -11,20 +10,12 @@ workflow:
           when: always
         - when: never
 
-build:
-    stage: build
-    script:
-        - npm ci
-        - npm run build
-    artifacts:
-        paths:
-            - out/
-
 publish:
     stage: publish
     dependencies:
         - build
     script:
+        - npm ci
         - echo "@${CI_PROJECT_ROOT_NAMESPACE}:registry=${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/">.npmrc
         - echo "//${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}">>.npmrc
         - npm version --no-git-tag-version ${CI_COMMIT_TAG#v}
