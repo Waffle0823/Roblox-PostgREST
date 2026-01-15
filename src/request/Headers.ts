@@ -6,6 +6,7 @@ export function setContentType(headers: Headers) {
 
 export function setAuthorization(headers: Headers, token: string) {
 	headers["Authorization"] = `Bearer ${token}`;
+	headers["apikey"] = token;
 }
 
 export function setAccept(headers: Headers, accept: Accept) {
