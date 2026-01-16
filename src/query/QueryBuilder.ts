@@ -1,57 +1,155 @@
 import PostgrestRequest from "../request/PostgrestRequest";
 import FilterBuilder, { FilterBuilderParam } from "./FilterBuilder";
 
+/**
+ * Parameter structure used for query builder operations
+ */
+
 interface QueryBuilderParam {
+	/** Column name for the parameter */
 	column: string;
+	/** Operator for the condition (e.g. eq, gt, lt) */
 	operator: string;
+	/** Value for the condition */
 	value: unknown;
 }
 
+/**
+ * Options for executing queries
+ */
 interface ExecuteOptions {
+	/** Type of count to return: exact, planned, or estimated */
 	count?: "exact" | "planned" | "estimated";
+	/** Whether to execute a HEAD request instead of GET */
 	head?: boolean;
+	/** What to return after mutations: minimal or representation */
+	returning?: "minimal" | "representation";
+	/** Column to handle conflict on when upserting */
+	onConflict?: string;
 }
 
-interface ExecuteResponse<T> {
+/**
+ * Response structure for all query operations
+ */
+export interface ExecuteResponse<T> {
+	/** Response data if successful */
 	data: T | undefined;
+	/** Error message if failed */
 	error: string | undefined;
+	/** Count of affected/returned rows when requested */
 	count: number | undefined;
+	/** HTTP status code */
 	status: number;
+	/** HTTP status message */
 	statusMessage: string;
 }
 
+/**
+ * Enum for tracking which pagination method is being used
+ */
 enum PaginationMethod {
 	None,
 	LimitOffset,
 	Range,
 }
 
+/**
+ * Types for controlling valid operation chains
+ */
+
+// Base type for the builder without pagination methods
 type QueryBuilderWithoutPagination = Omit<QueryBuilder, "limit" | "offset" | "range"> & {
 	limit(count: number): QueryBuilderWithLimitOffset;
 	offset(count: number): QueryBuilderWithLimitOffset;
 	range(from: number, to: number): QueryBuilderWithRange;
 };
 
+// Type when limit or offset has been called
 type QueryBuilderWithLimitOffset = Omit<QueryBuilder, "range"> & {
 	limit(count: number): QueryBuilderWithLimitOffset;
 	offset(count: number): QueryBuilderWithLimitOffset;
 };
 
+// Type when range has been called
 type QueryBuilderWithRange = Omit<QueryBuilder, "limit" | "offset"> & {
 	range(from: number, to: number): QueryBuilderWithRange;
 };
 
-export default class QueryBuilder implements QueryBuilderWithoutPagination {
+/**
+ * Type for a query builder that can perform select operations
+ */
+export type SelectQueryBuilder = QueryBuilderWithoutPagination & {
+	execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T[]>;
+	single<T = unknown>(): ExecuteResponse<T>;
+	maybeSingle<T = unknown>(): ExecuteResponse<T>;
+};
+
+/**
+ * Type for a query builder that can perform mutation operations
+ */
+export type MutationQueryBuilder = QueryBuilderWithoutPagination & {
+	insert<T = unknown>(
+		values: Record<string, unknown> | Record<string, unknown>[],
+		options?: ExecuteOptions,
+	): ExecuteResponse<T>;
+	update<T = unknown>(values: Record<string, unknown>, options?: ExecuteOptions): ExecuteResponse<T>;
+	delete<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T>;
+	upsert<T = unknown>(
+		values: Record<string, unknown> | Record<string, unknown>[],
+		options?: ExecuteOptions,
+	): ExecuteResponse<T>;
+};
+
+/**
+ * QueryBuilder provides a fluent interface for constructing SQL queries against a PostgreSQL database via PostgREST.
+ * It supports both read operations (SELECT) and write operations (INSERT, UPDATE, DELETE, UPSERT).
+ *
+ * The builder allows chaining filter conditions and finally executing an operation:
+ *
+ * ```typescript
+ * // For reading data:
+ * client.from('users').eq('id', 123).execute();
+ *
+ * // For writing data:
+ * client.from('users').eq('id', 123).update({ name: 'New Name' });
+ * client.from('users').eq('id', 123).delete();
+ * ```
+ */
+export default class QueryBuilder implements QueryBuilderWithoutPagination, SelectQueryBuilder, MutationQueryBuilder {
+	/** Filter parameters for the query */
 	private params: QueryBuilderParam[] = [];
+
+	/** Columns to select, defaults to all columns (*) */
 	private selectColumns: string = "*";
+
+	/** Columns to order by */
 	private orderColumns: string[] = [];
+
+	/** Limit value for pagination */
 	private limitValue?: number;
+
+	/** Offset value for pagination */
 	private offsetValue?: number;
+
+	/** Range start index for range-based pagination */
 	private rangeStart?: number;
+
+	/** Range end index for range-based pagination */
 	private rangeEnd?: number;
+
+	/** Current pagination method being used */
 	private paginationMethod: PaginationMethod = PaginationMethod.None;
+
+	/** Request handler for making HTTP requests to PostgREST */
 	private postgrestRequest: PostgrestRequest;
 
+	/**
+	 * Creates a new QueryBuilder instance
+	 * @param baseUrl Base URL for the PostgREST API
+	 * @param token Authentication token for the PostgREST API
+	 * @param schema Database schema to query
+	 * @param tableName Table name to query
+	 */
 	constructor(
 		private baseUrl: string,
 		private token: string,
@@ -61,11 +159,22 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		this.postgrestRequest = new PostgrestRequest(this.baseUrl, this.token);
 	}
 
+	/**
+	 * Specifies which columns to return
+	 * @param columns Comma-separated column names or * for all columns
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public select(columns: string = "*"): QueryBuilder {
 		this.selectColumns = columns;
 		return this;
 	}
 
+	/**
+	 * Specifies the ordering of returned rows
+	 * @param column Column name to order by
+	 * @param options Options for ordering: ascending (true/false) and nullsFirst (true/false)
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }): QueryBuilder {
 		const ascending = options?.ascending ?? true;
 		const nullsFirst = options?.nullsFirst;
@@ -79,6 +188,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Sets a limit on the number of rows returned
+	 * @param count Maximum number of rows to return
+	 * @returns The QueryBuilder instance with limit/offset pagination methods
+	 */
 	public limit(count: number): QueryBuilderWithLimitOffset {
 		if (this.paginationMethod === PaginationMethod.Range) {
 			error("Cannot use limit after range. Use either limit/offset or range.");
@@ -88,6 +202,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this as unknown as QueryBuilderWithLimitOffset;
 	}
 
+	/**
+	 * Sets the offset for returned rows
+	 * @param count Number of rows to skip
+	 * @returns The QueryBuilder instance with limit/offset pagination methods
+	 */
 	public offset(count: number): QueryBuilderWithLimitOffset {
 		if (this.paginationMethod === PaginationMethod.Range) {
 			error("Cannot use offset after range. Use either limit/offset or range.");
@@ -97,6 +216,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this as unknown as QueryBuilderWithLimitOffset;
 	}
 
+	/**
+	 * Sets a range of rows to return using range-based pagination
+	 * @param from Starting index (inclusive)
+	 * @param to Ending index (inclusive)
+	 * @returns The QueryBuilder instance with range pagination methods
+	 */
 	public range(from: number, to: number): QueryBuilderWithRange {
 		if (this.paginationMethod === PaginationMethod.LimitOffset) {
 			error("Cannot use range after limit or offset. Use either limit/offset or range.");
@@ -107,6 +232,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this as unknown as QueryBuilderWithRange;
 	}
 
+	/**
+	 * Adds an equality filter (column = value)
+	 * @param column Column name to filter on
+	 * @param value Value to compare against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public eq(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.eq(column, value);
@@ -115,6 +246,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds a greater than filter (column > value)
+	 * @param column Column name to filter on
+	 * @param value Value to compare against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public gt(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.gt(column, value);
@@ -123,6 +260,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds a greater than or equal filter (column >= value)
+	 * @param column Column name to filter on
+	 * @param value Value to compare against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public gte(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.gte(column, value);
@@ -131,6 +274,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds a less than filter (column < value)
+	 * @param column Column name to filter on
+	 * @param value Value to compare against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public lt(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.lt(column, value);
@@ -139,6 +288,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds a less than or equal filter (column <= value)
+	 * @param column Column name to filter on
+	 * @param value Value to compare against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public lte(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.lte(column, value);
@@ -147,6 +302,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds a not equal filter (column != value)
+	 * @param column Column name to filter on
+	 * @param value Value to compare against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public neq(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.neq(column, value);
@@ -155,6 +316,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds a LIKE filter (case-sensitive pattern matching)
+	 * @param column Column name to filter on
+	 * @param value Pattern to match against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public like(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.like(column, value);
@@ -163,6 +330,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds an ILIKE filter (case-insensitive pattern matching)
+	 * @param column Column name to filter on
+	 * @param value Pattern to match against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public ilike(column: string, value: unknown): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.ilike(column, value);
@@ -171,6 +344,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Performs an exact match on multiple columns simultaneously
+	 * @param values Object with column names as keys and values to match
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public match(values: Record<string, unknown>): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.match(values);
@@ -179,6 +357,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Performs a case-insensitive match on multiple columns simultaneously
+	 * @param values Object with column names as keys and values to match
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public imatch(values: Record<string, unknown>): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.imatch(values);
@@ -187,6 +370,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds an IN filter (column in values)
+	 * @param column Column name to filter on
+	 * @param value Array of values to check against
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public in(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.in(column, value);
@@ -195,6 +384,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Adds an IS filter (for checking NULL, TRUE, FALSE)
+	 * @param column Column name to filter on
+	 * @param value Value to check (undefined for NULL, boolean for TRUE/FALSE)
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public is(column: string, value: undefined | boolean): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.is(column, value);
@@ -310,6 +505,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Creates a NOT filter for complex conditions
+	 * @param fn Function that defines a filter condition to negate
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public not(fn: (f: FilterBuilder) => void): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		fn(filterBuilder);
@@ -324,6 +524,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Creates an OR filter combining multiple conditions
+	 * @param fns Functions that define filter conditions to combine with OR
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public or(...fns: ((f: FilterBuilder) => void)[]): QueryBuilder {
 		const children = fns.map((fn) => {
 			const filterBuilder = new FilterBuilder();
@@ -340,6 +545,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Checks if a column matches all values in an array (for array columns)
+	 * @param column Column name to filter on
+	 * @param value Array of values that must all be present
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public inAll(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.inAll(column, value);
@@ -348,6 +559,12 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Checks if a column matches any value in an array (for array columns)
+	 * @param column Column name to filter on
+	 * @param value Array of values where at least one must be present
+	 * @returns The QueryBuilder instance for chaining
+	 */
 	public inAny(column: string, value: unknown[]): QueryBuilder {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.inAny(column, value);
@@ -356,6 +573,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return this;
 	}
 
+	/**
+	 * Builds the query string URL with all filters, orders, and pagination
+	 * @returns The complete query string path
+	 * @private
+	 */
 	private buildQueryString(): string {
 		const params: string[] = [];
 
@@ -389,10 +611,22 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return params.size() > 0 ? `${this.tableName}?${params.join("&")}` : this.tableName;
 	}
 
+	/**
+	 * Formats a filter parameter for inclusion in the query string
+	 * @param param The parameter to format
+	 * @returns Formatted parameter string
+	 * @private
+	 */
 	private formatFilterValue(param: FilterBuilderParam | QueryBuilderParam): string {
 		return `${param.operator}.${this.formatValueOnly(param.value)}`;
 	}
 
+	/**
+	 * Formats a value for inclusion in a filter
+	 * @param value The value to format
+	 * @returns Formatted value string
+	 * @private
+	 */
 	private formatValueOnly(value: unknown): string {
 		if (typeOf(value) === "table") {
 			const arrayValue = value as unknown[];
@@ -422,6 +656,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		return `${value}`;
 	}
 
+	/**
+	 * Executes the query and returns the results
+	 * @param options Options for the execution
+	 * @returns Response with the query results
+	 */
 	public execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T[]> {
 		const path = this.buildQueryString();
 
@@ -486,6 +725,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		};
 	}
 
+	/**
+	 * Executes the query and returns a single result
+	 * Automatically limits the query to 1 row
+	 * @returns Response with a single result or error if no results
+	 */
 	public single<T = unknown>(): ExecuteResponse<T> {
 		const result = this.limit(1).execute<T>();
 
@@ -497,6 +741,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 		} as ExecuteResponse<T>;
 	}
 
+	/**
+	 * Executes the query and returns a single result if available
+	 * Returns error if multiple rows match the query
+	 * @returns Response with a single result or undefined if no results
+	 */
 	public maybeSingle<T = unknown>(): ExecuteResponse<T> {
 		const result = this.limit(2).execute<T>();
 
@@ -514,5 +763,251 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination {
 			...result,
 			data: singleData,
 		} as ExecuteResponse<T>;
+	}
+
+	/**
+	 * Inserts records into the table
+	 * @param values Single record or array of records to insert
+	 * @param options Options for the insert operation
+	 * @returns Response with the inserted data
+	 */
+	public insert<T = unknown>(
+		values: Record<string, unknown> | Record<string, unknown>[],
+		options?: ExecuteOptions,
+	): ExecuteResponse<T> {
+		let prefer = "return=representation";
+		if (options?.returning === "minimal") {
+			prefer = "return=minimal";
+		}
+		if (options?.count !== undefined) {
+			prefer += `,count=${options.count}`;
+		}
+
+		const isValuesArray =
+			typeOf(values) === "table" && typeOf((values as Record<string | number, unknown>)[0]) !== "nil";
+		const body = isValuesArray ? { data: values as Record<string, unknown>[] } : values;
+		const response = this.postgrestRequest.request<T>("POST", this.tableName, body as Record<string, unknown>, {
+			accept: "application/json",
+			prefer,
+		});
+
+		const count: number | undefined = undefined;
+
+		if (!response.Success) {
+			let errorMessage = response.StatusMessage;
+
+			if (response.Body !== undefined) {
+				if (typeOf(response.Body) === "table") {
+					const body = response.Body as unknown as { message?: string; error?: string };
+					if (body.message !== undefined && body.message !== "") {
+						errorMessage = body.message;
+					} else if (body.error !== undefined && body.error !== "") {
+						errorMessage = body.error;
+					}
+				} else if (typeIs(response.Body, "string") && response.Body !== "") {
+					errorMessage = response.Body as string;
+				}
+			}
+
+			return {
+				data: undefined,
+				error: errorMessage,
+				count,
+				status: response.StatusCode,
+				statusMessage: response.StatusMessage,
+			};
+		}
+
+		return {
+			data: response.Body,
+			error: undefined,
+			count,
+			status: response.StatusCode,
+			statusMessage: response.StatusMessage,
+		};
+	}
+
+	/**
+	 * Updates records in the table that match the filter conditions
+	 * @param values Record with updated values
+	 * @param options Options for the update operation
+	 * @returns Response with the updated data
+	 */
+	public update<T = unknown>(values: Record<string, unknown>, options?: ExecuteOptions): ExecuteResponse<T> {
+		const path = this.buildQueryString();
+
+		let prefer = "return=representation";
+		if (options?.returning === "minimal") {
+			prefer = "return=minimal";
+		}
+		if (options?.count !== undefined) {
+			prefer += `,count=${options.count}`;
+		}
+
+		const response = this.postgrestRequest.request<T>("PATCH", path, values, {
+			accept: "application/json",
+			prefer,
+		});
+
+		const count: number | undefined = undefined;
+
+		if (!response.Success) {
+			let errorMessage = response.StatusMessage;
+
+			if (response.Body !== undefined) {
+				if (typeOf(response.Body) === "table") {
+					const body = response.Body as unknown as { message?: string; error?: string };
+					if (body.message !== undefined && body.message !== "") {
+						errorMessage = body.message;
+					} else if (body.error !== undefined && body.error !== "") {
+						errorMessage = body.error;
+					}
+				} else if (typeIs(response.Body, "string") && response.Body !== "") {
+					errorMessage = response.Body as string;
+				}
+			}
+
+			return {
+				data: undefined,
+				error: errorMessage,
+				count,
+				status: response.StatusCode,
+				statusMessage: response.StatusMessage,
+			};
+		}
+
+		return {
+			data: response.Body,
+			error: undefined,
+			count,
+			status: response.StatusCode,
+			statusMessage: response.StatusMessage,
+		};
+	}
+
+	/**
+	 * Deletes records from the table that match the filter conditions
+	 * @param options Options for the delete operation
+	 * @returns Response with the deleted data
+	 */
+	public delete<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T> {
+		const path = this.buildQueryString();
+
+		let prefer = "return=representation";
+		if (options?.returning === "minimal") {
+			prefer = "return=minimal";
+		}
+		if (options?.count !== undefined) {
+			prefer += `,count=${options.count}`;
+		}
+
+		const response = this.postgrestRequest.request<T>("DELETE", path, undefined, {
+			accept: "application/json",
+			prefer,
+		});
+
+		const count: number | undefined = undefined;
+
+		if (!response.Success) {
+			let errorMessage = response.StatusMessage;
+
+			if (response.Body !== undefined) {
+				if (typeOf(response.Body) === "table") {
+					const body = response.Body as unknown as { message?: string; error?: string };
+					if (body.message !== undefined && body.message !== "") {
+						errorMessage = body.message;
+					} else if (body.error !== undefined && body.error !== "") {
+						errorMessage = body.error;
+					}
+				} else if (typeIs(response.Body, "string") && response.Body !== "") {
+					errorMessage = response.Body as string;
+				}
+			}
+
+			return {
+				data: undefined,
+				error: errorMessage,
+				count,
+				status: response.StatusCode,
+				statusMessage: response.StatusMessage,
+			};
+		}
+
+		return {
+			data: response.Body,
+			error: undefined,
+			count,
+			status: response.StatusCode,
+			statusMessage: response.StatusMessage,
+		};
+	}
+
+	/**
+	 * Upserts records into the table (insert if not exists, update if exists)
+	 * @param values Single record or array of records to upsert
+	 * @param options Options for the upsert operation, including onConflict column
+	 * @returns Response with the upserted data
+	 */
+	public upsert<T = unknown>(
+		values: Record<string, unknown> | Record<string, unknown>[],
+		options?: ExecuteOptions,
+	): ExecuteResponse<T> {
+		let prefer = "return=representation";
+		if (options?.returning === "minimal") {
+			prefer = "return=minimal";
+		}
+		if (options?.count !== undefined) {
+			prefer += `,count=${options.count}`;
+		}
+
+		const queryParams: string[] = [];
+		if (options?.onConflict !== undefined && typeOf(options.onConflict) === "string" && options.onConflict !== "") {
+			queryParams.push(`on_conflict=${options.onConflict}`);
+		}
+
+		const path = queryParams.size() > 0 ? `${this.tableName}?${queryParams.join("&")}` : this.tableName;
+
+		const isValuesArray =
+			typeOf(values) === "table" && typeOf((values as Record<string | number, unknown>)[0]) !== "nil";
+		const body = isValuesArray ? { data: values as Record<string, unknown>[] } : values;
+		const response = this.postgrestRequest.request<T>("POST", path, body as Record<string, unknown>, {
+			accept: "application/json",
+			prefer: prefer + ",resolution=merge-duplicates",
+		});
+
+		const count: number | undefined = undefined;
+
+		if (!response.Success) {
+			let errorMessage = response.StatusMessage;
+
+			if (response.Body !== undefined) {
+				if (typeOf(response.Body) === "table") {
+					const body = response.Body as unknown as { message?: string; error?: string };
+					if (body.message !== undefined && body.message !== "") {
+						errorMessage = body.message;
+					} else if (body.error !== undefined && body.error !== "") {
+						errorMessage = body.error;
+					}
+				} else if (typeIs(response.Body, "string") && response.Body !== "") {
+					errorMessage = response.Body as string;
+				}
+			}
+
+			return {
+				data: undefined,
+				error: errorMessage,
+				count,
+				status: response.StatusCode,
+				statusMessage: response.StatusMessage,
+			};
+		}
+
+		return {
+			data: response.Body,
+			error: undefined,
+			count,
+			status: response.StatusCode,
+			statusMessage: response.StatusMessage,
+		};
 	}
 }

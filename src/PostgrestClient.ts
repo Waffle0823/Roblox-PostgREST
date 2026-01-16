@@ -1,20 +1,40 @@
 import QueryBuilder from "./query/QueryBuilder";
-import MutationBuilder from "./query/MutationBuilder";
 import RPCBuilder from "./rpc/RPCBuilder";
 
+/**
+ * PostgrestClient provides a simplified interface to interact with a PostgreSQL database through a PostgREST API.
+ * This client allows for querying tables and executing stored procedures.
+ */
 export default class PostgrestClient {
+	/** Base URL for the PostgREST API */
 	protected baseUrl: string;
+
+	/** Authentication token for the PostgREST API */
 	protected token: string;
 
+	/**
+	 * Creates a new PostgrestClient instance
+	 * @param baseUrl Base URL for the PostgREST API
+	 * @param token Authentication token for the PostgREST API
+	 */
 	constructor(baseUrl: string, token: string) {
 		this.baseUrl = baseUrl;
 		this.token = token;
 	}
 
+	/**
+	 * Updates the authentication token used for requests
+	 * @param token New authentication token for the PostgREST API
+	 */
 	public auth(token: string): void {
 		this.token = token;
 	}
 
+	/**
+	 * Selects a specific schema to operate on
+	 * @param schema The name of the schema to use
+	 * @returns An object with methods for operating on the selected schema
+	 */
 	public schema(schema: string) {
 		return {
 			from: (tableName: string) => {
@@ -23,65 +43,30 @@ export default class PostgrestClient {
 			rpc: (functionName: string) => {
 				return new RPCBuilder(this.baseUrl, this.token, schema, functionName);
 			},
-			insert: (tableName: string) => {
-				return new MutationBuilder(this.baseUrl, this.token, schema, tableName);
-			},
-			update: (tableName: string) => {
-				return new MutationBuilder(this.baseUrl, this.token, schema, tableName);
-			},
-			delete: (tableName: string) => {
-				return new MutationBuilder(this.baseUrl, this.token, schema, tableName);
-			},
-			upsert: (tableName: string) => {
-				return new MutationBuilder(this.baseUrl, this.token, schema, tableName);
-			},
 		};
 	}
 
+	/**
+	 * Creates a QueryBuilder for the specified table
+	 * @param tableName The name of the table to query
+	 * @returns A QueryBuilder instance configured for the table
+	 */
 	public from(tableName: string) {
 		return new QueryBuilder(this.baseUrl, this.token, "public", tableName);
 	}
 
+	/**
+	 * Creates an RPCBuilder for calling a stored procedure
+	 * @param functionName The name of the stored procedure to call
+	 * @returns An RPCBuilder instance configured for the stored procedure
+	 */
 	public rpc(functionName: string) {
 		return new RPCBuilder(this.baseUrl, this.token, "public", functionName);
 	}
 
 	/**
-	 * Create a builder for inserting records into a table
-	 * @param tableName The table to insert into
-	 * @returns A MutationBuilder for the insert operation
+	 * TODO: Implement OpenAPI endpoint
+	 * This method will expose the OpenAPI specification of the PostgREST API
 	 */
-	public insert(tableName: string) {
-		return new MutationBuilder(this.baseUrl, this.token, "public", tableName);
-	}
-
-	/**
-	 * Create a builder for updating records in a table
-	 * @param tableName The table to update
-	 * @returns A MutationBuilder for the update operation
-	 */
-	public update(tableName: string) {
-		return new MutationBuilder(this.baseUrl, this.token, "public", tableName);
-	}
-
-	/**
-	 * Create a builder for deleting records from a table
-	 * @param tableName The table to delete from
-	 * @returns A MutationBuilder for the delete operation
-	 */
-	public delete(tableName: string) {
-		return new MutationBuilder(this.baseUrl, this.token, "public", tableName);
-	}
-
-	/**
-	 * Create a builder for upserting records into a table (insert if not exists, update if exists)
-	 * @param tableName The table to upsert into
-	 * @returns A MutationBuilder for the upsert operation
-	 */
-	public upsert(tableName: string) {
-		return new MutationBuilder(this.baseUrl, this.token, "public", tableName);
-	}
-
-	// TODO: Implement OpenAPI endpoint
 	// public openapi() {}
 }
