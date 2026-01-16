@@ -1,1 +1,1 @@
-export { default as PostgrestClient } from "./PostgrestClient";
+export { PostgrestClient, SupabaseClient } from "./PostgrestClient";
