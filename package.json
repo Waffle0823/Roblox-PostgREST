@@ -1,7 +1,7 @@
 {
   "name": "@rbxts/roblox-postgrest",
   "version": "1.0.0",
-  "description": "",
+  "description": "A TypeScript client library for PostgREST designed for Roblox games using roblox-ts.",
   "main": "out/init.lua",
   "scripts": {
     "build": "rbxtsc",
@@ -12,7 +12,7 @@
     "type": "git",
     "url": "git+https://gitlab.waffly.xyz/rbxts/roblox-postgrest.git"
   },
-  "keywords": [],
+  "keywords": ["roblox", "postgrest", "database", "rest", "api", "rbxts", "roblox-ts"],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
