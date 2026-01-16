@@ -1,19 +1,6 @@
 import QueryBuilder from "./query/QueryBuilder";
+import { Authorization } from "./request/Types";
 import RPCBuilder from "./rpc/RPCBuilder";
-
-/**
- * Authorization object for the PostgREST API
- */
-type Authorization =
-	| {
-			type: "supabase";
-			anonKey: string;
-			userToken?: string;
-	  }
-	| {
-			type: "vanilla";
-			apiKey: string;
-	  };
 
 /**
  * Base class for PostgREST clients

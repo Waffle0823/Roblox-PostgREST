@@ -9,3 +9,13 @@ export type Accept =
 	| "application/vnd.pgrst.plan"
 	| "application/vnd.pgrst.object"
 	| "application/vnd.pgrst.array";
+export type Authorization =
+	| {
+			type: "supabase";
+			anonKey: string;
+			userToken?: string;
+	  }
+	| {
+			type: "vanilla";
+			apiKey: string;
+	  };
