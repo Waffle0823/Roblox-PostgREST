@@ -11,11 +11,11 @@ export type Accept =
 	| "application/vnd.pgrst.array";
 export type Authorization =
 	| {
+			type: "vanilla";
+			apiKey: string;
+	  }
+	| {
 			type: "supabase";
 			anonKey: string;
 			userToken?: string;
-	  }
-	| {
-			type: "vanilla";
-			apiKey: string;
 	  };
