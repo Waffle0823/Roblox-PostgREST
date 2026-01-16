@@ -1,5 +1,5 @@
 import { HttpService } from "@rbxts/services";
-import { Accept, Method } from "./Types";
+import { Accept, Authorization, Method } from "./Types";
 import { setAccept, setAuthorization, setContentType, setPrefer } from "./Headers";
 
 type RequestOptions = {
@@ -18,7 +18,7 @@ export interface PostgrestResponse<T> {
 export default class PostgrestRequest {
 	constructor(
 		private baseUrl: string,
-		private token: string,
+		private authorization: Authorization,
 	) {}
 
 	public request<T = unknown>(
@@ -35,7 +35,7 @@ export default class PostgrestRequest {
 			setContentType(headers);
 		}
 
-		setAuthorization(headers, this.token);
+		setAuthorization(headers, this.authorization);
 
 		if (options?.accept !== undefined) {
 			setAccept(headers, options.accept);

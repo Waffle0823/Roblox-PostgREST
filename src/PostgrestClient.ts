@@ -28,7 +28,7 @@ class ClientBase {
 			 */
 			from: (tableName: string) => {
 				// TODO: Handle authorization
-				return new QueryBuilder(this.baseUrl, "this.authorization", schema, tableName);
+				return new QueryBuilder(this.baseUrl, this.authorization, schema, tableName);
 			},
 			/**
 			 * Creates an RPCBuilder for calling a stored procedure
@@ -38,7 +38,7 @@ class ClientBase {
 			 */
 			rpc: (functionName: string) => {
 				//TODO: Handle authorization
-				return new RPCBuilder(this.baseUrl, "this.authorization", schema, functionName);
+				return new RPCBuilder(this.baseUrl, this.authorization, schema, functionName);
 			},
 		};
 	}
@@ -49,7 +49,7 @@ class ClientBase {
 	 * @returns A QueryBuilder instance configured for the table
 	 */
 	public from(tableName: string) {
-		return new QueryBuilder(this.baseUrl, "this.authorization", "public", tableName);
+		return new QueryBuilder(this.baseUrl, this.authorization, "public", tableName);
 	}
 
 	/**
@@ -59,7 +59,7 @@ class ClientBase {
 	 * @returns An RPCBuilder instance configured for the stored procedure
 	 */
 	public rpc(functionName: string) {
-		return new RPCBuilder(this.baseUrl, "this.authorization", "public", functionName);
+		return new RPCBuilder(this.baseUrl, this.authorization, "public", functionName);
 	}
 }
 

@@ -1,12 +1,21 @@
-import { Accept, Headers } from "./Types";
+import { Accept, Authorization, Headers } from "./Types";
 
 export function setContentType(headers: Headers) {
 	headers["Content-Type"] = "application/json";
 }
 
-export function setAuthorization(headers: Headers, token: string) {
-	headers["Authorization"] = `Bearer ${token}`;
-	headers["apikey"] = token;
+export function setAuthorization(headers: Headers, authorization: Authorization) {
+	switch (authorization.type) {
+		case "vanilla":
+			headers["Authorization"] = `Bearer ${authorization.apiKey}`;
+			break;
+		case "supabase":
+			headers["apikey"] = authorization.anonKey;
+			if (authorization.userToken !== undefined && authorization.userToken !== "") {
+				headers["Authorization"] = `Bearer ${authorization.userToken}`;
+			}
+			break;
+	}
 }
 
 export function setAccept(headers: Headers, accept: Accept) {

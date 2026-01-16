@@ -1,7 +1,9 @@
+import { Authorization } from "../request/Types";
+
 export default class RPCBuilder {
 	constructor(
 		private baseUrl: string,
-		private token: string,
+		private authorization: Authorization,
 		private schema: string,
 		private functionName: string,
 	) {

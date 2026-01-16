@@ -1,4 +1,5 @@
 import PostgrestRequest from "../request/PostgrestRequest";
+import { Authorization } from "../request/Types";
 import FilterBuilder, { FilterBuilderParam } from "./FilterBuilder";
 
 /**
@@ -152,11 +153,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 */
 	constructor(
 		private baseUrl: string,
-		private token: string,
+		private authorization: Authorization,
 		private schema: string,
 		private tableName: string,
 	) {
-		this.postgrestRequest = new PostgrestRequest(this.baseUrl, this.token);
+		this.postgrestRequest = new PostgrestRequest(this.baseUrl, this.authorization);
 	}
 
 	/**
