@@ -12,6 +12,16 @@ Install the package using npm:
 npm install @rbxts/roblox-postgrest
 ```
 
+## Overview
+
+The Roblox PostgrestREST SDK provides a type-safe way to interact with your PostgreSQL database from within Roblox games. It offers a fluent interface for building queries and handling responses, with features including:
+
+- Full CRUD operations (Create, Read, Update, Delete)
+- Comprehensive filtering capabilities
+- Schema support
+- Pagination options
+- Strongly typed responses
+
 ## Basic Usage
 
 ```typescript
@@ -41,6 +51,10 @@ if (error) {
 - **Filtering**: Comprehensive filter operations (eq, gt, lt, like, etc.)
 - **Pagination**: Support for limit/offset and range-based pagination
 - **Schema support**: Work with different database schemas
+- **Full CRUD operations**: Insert, update, delete, and upsert capabilities
+- **Array operations**: Specialized operators for PostgreSQL array columns
+- **Full-text search**: Support for PostgreSQL's full-text search functionality
+- **Error handling**: Consistent error reporting and response structure
 
 ## API Reference
 
@@ -57,7 +71,8 @@ const client = new PostgrestClient(baseUrl: string, token: string);
 - `auth(token: string)`: Update the authentication token
 - `from(tableName: string)`: Query the specified table in the public schema
 - `schema(schemaName: string).from(tableName: string)`: Query the specified table in a custom schema
-- `rpc(functionName: string)`: Call a PostgreSQL stored procedure (Coming soon)
+- `rpc(functionName: string)`: Call a PostgreSQL stored procedure
+- `schema(schemaName: string).rpc(functionName: string)`: Call a PostgreSQL stored procedure in a custom schema
 
 ### QueryBuilder
 
@@ -80,8 +95,11 @@ The builder for constructing database queries with various filters.
 - `in(column: string, values: unknown[])`: IN operator
 - `is(column: string, value: undefined | boolean)`: IS operator for null/boolean checks
 - `match(values: Record<string, unknown>)`: Match multiple columns
+- `imatch(values: Record<string, unknown>)`: Case-insensitive match on multiple columns
 - `not(fn: (f: FilterBuilder) => void)`: Negate a filter
 - `or(...fns: ((f: FilterBuilder) => void)[])`: OR multiple filters
+- `inAll(column: string, value: unknown[])`: Column must contain all values
+- `inAny(column: string, value: unknown[])`: Column must contain any of the values
 
 #### Full-text Search
 
@@ -111,11 +129,18 @@ The builder for constructing database queries with various filters.
 - `offset(count: number)`: Offset results by a number of rows
 - `range(from: number, to: number)`: Range-based pagination
 
-#### Execution
+#### Read Operations
 
 - `execute<T = unknown>(options?: ExecuteOptions)`: Execute the query and return all matching rows
 - `single<T = unknown>()`: Execute the query and return the first row
 - `maybeSingle<T = unknown>()`: Execute the query and return the first row, with error if multiple rows found
+
+#### Write Operations
+
+- `insert<T = unknown>(values: Record<string, unknown> | Record<string, unknown>[], options?: ExecuteOptions)`: Insert one or more records
+- `update<T = unknown>(values: Record<string, unknown>, options?: ExecuteOptions)`: Update records that match the query filters
+- `delete<T = unknown>(options?: ExecuteOptions)`: Delete records that match the query filters
+- `upsert<T = unknown>(values: Record<string, unknown> | Record<string, unknown>[], options?: ExecuteOptions)`: Insert records if they don't exist, update them if they do
 
 ## Examples
 
@@ -132,6 +157,74 @@ const { data } = client.from("users").select("id, username, email").execute();
 
 // Get a single user
 const { data: user } = client.from("users").eq("id", 123).single();
+```
+
+#### Inserting Data
+
+```typescript
+// Insert a single record
+const { data, error } = client
+  .from("users")
+  .insert({
+    username: "newuser",
+    email: "user@example.com",
+    created_at: os.time()
+  });
+
+// Insert multiple records
+const { data, error } = client
+  .from("products")
+  .insert([
+    { name: "Product 1", price: 29.99 },
+    { name: "Product 2", price: 39.99 }
+  ]);
+```
+
+#### Updating Data
+
+```typescript
+// Update a record
+const { data, error } = client
+  .from("users")
+  .eq("id", 123)
+  .update({ status: "active", last_login: os.time() });
+
+// Update with returning minimal data
+const { data, error } = client
+  .from("products")
+  .eq("id", 456)
+  .update(
+    { stock: 100 },
+    { returning: "minimal" }
+  );
+```
+
+#### Deleting Data
+
+```typescript
+// Delete records
+const { data, error } = client
+  .from("temp_logs")
+  .lt("created_at", os.time() - 86400) // Older than 1 day
+  .delete();
+
+// Delete with count
+const { data, error, count } = client
+  .from("archived_items")
+  .eq("status", "expired")
+  .delete({ count: "exact" });
+```
+
+#### Upsert Operations
+
+```typescript
+// Upsert a record (insert if not exists, update if exists)
+const { data, error } = client
+  .from("profiles")
+  .upsert(
+    { user_id: 123, username: "updated_user", bio: "New bio" },
+    { onConflict: "user_id" }
+  );
 ```
 
 #### Filtering Data
@@ -155,6 +248,18 @@ const { data: activeExpensiveProducts } = client
 const { data } = client
   .from("products")
   .or((f) => f.eq("category", "electronics"), (f) => f.eq("category", "computers"))
+  .execute();
+
+// Complex filtering with NOT
+const { data } = client
+  .from("products")
+  .not(f => f.eq("status", "discontinued"))
+  .execute();
+
+// Full text search
+const { data } = client
+  .from("articles")
+  .fts("content", "search terms", { language: "english" })
   .execute();
 ```
 
@@ -186,11 +291,98 @@ const { data } = client
   .from("products")
   .order("price", { ascending: true, nullsFirst: false })
   .execute();
+
+// Multiple ordering criteria
+const { data } = client
+  .from("products")
+  .order("category")
+  .order("price", { ascending: false })
+  .execute();
+```
+
+### Working with Arrays
+
+```typescript
+// Find records where the tags array contains specific values
+const { data } = client
+  .from("posts")
+  .cs("tags", ["important", "announcement"])
+  .execute();
+
+// Find records where the post tags overlap with a set of tags
+const { data } = client
+  .from("posts")
+  .ov("tags", ["tutorial", "guide"])
+  .execute();
+```
+
+### Error Handling
+
+```typescript
+// Complete error handling
+const { data, error, status, statusMessage } = client
+  .from("users")
+  .select("id, username")
+  .execute();
+
+if (error) {
+  warn(`Error ${status} ${statusMessage}: ${error}`);
+} else {
+  print(`Successfully fetched ${data?.size() || 0} users`);
+  // Process the data
+}
+```
+
+### Using Custom Schema
+
+```typescript
+// Query from a custom schema
+const { data } = client
+  .schema("private")
+  .from("employees")
+  .select("id, name, department, salary")
+  .execute();
+```
+
+## Response Structure
+
+All query methods return a response with the following structure:
+
+```typescript
+interface ExecuteResponse<T> {
+  // Response data if successful
+  data: T | undefined;
+  // Error message if failed
+  error: string | undefined;
+  // Count of affected/returned rows when requested
+  count: number | undefined;
+  // HTTP status code
+  status: number;
+  // HTTP status message
+  statusMessage: string;
+}
+```
+
+## Execute Options
+
+Many query methods accept an options object with the following properties:
+
+```typescript
+interface ExecuteOptions {
+  // Type of count to return: exact, planned, or estimated
+  count?: "exact" | "planned" | "estimated";
+  // Whether to execute a HEAD request instead of GET
+  head?: boolean;
+  // What to return after mutations: minimal or representation
+  returning?: "minimal" | "representation";
+  // Column to handle conflict on when upserting
+  onConflict?: string;
+}
 ```
 
 ## License
 
-[MIT](https://gitlab.waffly.xyz/rbxts/roblox-postgrest/-/blob/main/LICENSE)
+[ISC](https://gitlab.waffly.xyz/rbxts/roblox-postgrest/-/blob/main/LICENSE)
 
 ## Contributing
 
