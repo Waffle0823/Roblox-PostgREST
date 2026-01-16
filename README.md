@@ -382,7 +382,7 @@ interface ExecuteOptions {
 
 ## License
 
-[ISC](https://gitlab.waffly.xyz/rbxts/roblox-postgrest/-/blob/main/LICENSE)
+[MIT](https://gitlab.waffly.xyz/rbxts/roblox-postgrest/-/blob/main/LICENSE)
 
 ## Contributing
 
