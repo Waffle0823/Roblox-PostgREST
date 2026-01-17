@@ -31,10 +31,13 @@ export default class PostgrestRequest {
 		// TODO: Validate path
 
 		let url;
-		if (this.backendType === BackendType.vanilla) {
-			url = `${this.baseUrl}/${path}`;
-		} else {
-			url = `${this.baseUrl}/rest/v1/${path}`;
+		switch (this.backendType) {
+			case BackendType.vanilla:
+				url = `${this.baseUrl}/${path}`;
+				break;
+			case BackendType.supabase:
+				url = `${this.baseUrl}/rest/v1/${path}`;
+				break;
 		}
 
 		const headers: Record<string, string> = {};
