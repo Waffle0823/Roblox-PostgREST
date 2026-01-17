@@ -1,5 +1,5 @@
 import { HttpService } from "@rbxts/services";
-import { Accept, Authorization, Method } from "./Types";
+import { Accept, Authorization, BackendType, Method } from "./Types";
 import { setAccept, setAuthorization, setContentType, setPrefer } from "./Headers";
 
 type RequestOptions = {
@@ -19,6 +19,7 @@ export default class PostgrestRequest {
 	constructor(
 		private baseUrl: string,
 		private authorization: Authorization,
+		private backendType: BackendType,
 	) {}
 
 	public request<T = unknown>(
@@ -28,7 +29,14 @@ export default class PostgrestRequest {
 		options?: RequestOptions,
 	): PostgrestResponse<T> {
 		// TODO: Validate path
-		const url = `${this.baseUrl}/rest/v1/${path}`;
+
+		let url;
+		if (this.backendType === BackendType.vanilla) {
+			url = `${this.baseUrl}/${path}`;
+		} else {
+			url = `${this.baseUrl}/rest/v1/${path}`;
+		}
+
 		const headers: Record<string, string> = {};
 
 		if (body !== undefined) {
