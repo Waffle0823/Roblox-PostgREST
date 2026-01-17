@@ -1,5 +1,9 @@
 export type Headers = Record<string, string>;
 export type Method = "GET" | "HEAD" | "POST" | "PUT" | "DELETE" | "PATCH";
+export enum BackendType {
+	vanilla,
+	supabase,
+}
 export type Accept =
 	| "application/json"
 	| "text/csv"
@@ -11,11 +15,11 @@ export type Accept =
 	| "application/vnd.pgrst.array";
 export type Authorization =
 	| {
-			type: "vanilla";
+			type: BackendType.vanilla;
 			apiKey: string;
 	  }
 	| {
-			type: "supabase";
+			type: BackendType.supabase;
 			anonKey: string;
 			userToken?: string;
 	  };

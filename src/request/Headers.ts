@@ -1,4 +1,4 @@
-import { Accept, Authorization, Headers } from "./Types";
+import { Accept, Authorization, BackendType, Headers } from "./Types";
 
 export function setContentType(headers: Headers) {
 	headers["Content-Type"] = "application/json";
@@ -6,10 +6,10 @@ export function setContentType(headers: Headers) {
 
 export function setAuthorization(headers: Headers, authorization: Authorization) {
 	switch (authorization.type) {
-		case "vanilla":
+		case BackendType.vanilla:
 			headers["Authorization"] = `Bearer ${authorization.apiKey}`;
 			break;
-		case "supabase":
+		case BackendType.supabase:
 			headers["apikey"] = authorization.anonKey;
 			if (authorization.userToken !== undefined && authorization.userToken !== "") {
 				headers["Authorization"] = `Bearer ${authorization.userToken}`;

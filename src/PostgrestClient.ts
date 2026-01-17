@@ -1,5 +1,5 @@
 import QueryBuilder from "./query/QueryBuilder";
-import { Authorization } from "./request/Types";
+import { Authorization, BackendType } from "./request/Types";
 import RPCBuilder from "./rpc/RPCBuilder";
 
 /**
@@ -74,7 +74,7 @@ export class PostgrestClient extends ClientBase {
 	 * @param apiKey API key for the PostgREST API
 	 */
 	constructor(baseUrl: string, apiKey: string) {
-		super(baseUrl, { type: "vanilla", apiKey });
+		super(baseUrl, { type: BackendType.vanilla, apiKey });
 	}
 
 	/**
@@ -82,7 +82,7 @@ export class PostgrestClient extends ClientBase {
 	 * @param token New authentication token for the PostgREST API
 	 */
 	public auth(token: string): void {
-		this.authorization = { type: "vanilla", apiKey: token };
+		this.authorization = { type: BackendType.vanilla, apiKey: token };
 	}
 }
 
@@ -98,7 +98,7 @@ export class SupabaseClient extends ClientBase {
 	 * @param userToken User token for the PostgREST API
 	 */
 	constructor(baseUrl: string, anonKey: string, userToken?: string) {
-		super(baseUrl, { type: "supabase", anonKey, userToken });
+		super(baseUrl, { type: BackendType.supabase, anonKey, userToken });
 	}
 
 	/**
@@ -107,6 +107,6 @@ export class SupabaseClient extends ClientBase {
 	 * @param userToken New user token for the PostgREST API
 	 */
 	public auth(anonKey: string, userToken?: string): void {
-		this.authorization = { type: "supabase", anonKey, userToken };
+		this.authorization = { type: BackendType.supabase, anonKey, userToken };
 	}
 }
