@@ -72,7 +72,6 @@ export default class QueryBuilder<T extends BackendType>
 		private baseUrl: string,
 		private backendType: T,
 		private authorization: Authorization<T>,
-		private schema: string,
 		private tableName: string,
 	) {
 		this.postgrestRequest = new PostgrestRequest<T>(this.baseUrl, this.backendType, this.authorization);
