@@ -18,9 +18,9 @@ The Roblox PostgrestREST SDK provides a type-safe way to interact with your Post
 
 - Full CRUD operations (Create, Read, Update, Delete)
 - Comprehensive filtering capabilities
-- Schema support
 - Pagination options
 - Strongly typed responses
+- Support for both standard PostgREST and Supabase backends
 
 ## Basic Usage
 
@@ -31,12 +31,12 @@ import { PostgrestClient } from "@rbxts/roblox-postgrest";
 const client = new PostgrestClient("https://your-postgrest-server.com", "your-api-token");
 
 // Query a table from the public schema
-const { data, error } = client
+const { success, data, error } = client
   .from("users")
   .select("id, username, email")
   .execute();
 
-if (error) {
+if (!success) {
   warn(`Error fetching users: ${error}`);
 } else {
   print(`Found ${data?.size() || 0} users`);
@@ -50,7 +50,7 @@ if (error) {
 - **Query builder**: Intuitive query building with method chaining
 - **Filtering**: Comprehensive filter operations (eq, gt, lt, like, etc.)
 - **Pagination**: Support for limit/offset and range-based pagination
-- **Schema support**: Work with different database schemas
+- **Multiple backend support**: Works with both standard PostgREST and Supabase backends
 - **Full CRUD operations**: Insert, update, delete, and upsert capabilities
 - **Array operations**: Specialized operators for PostgreSQL array columns
 - **Full-text search**: Support for PostgreSQL's full-text search functionality
@@ -63,16 +63,28 @@ if (error) {
 The main client to interact with your PostgREST API.
 
 ```typescript
-const client = new PostgrestClient(baseUrl: string, token: string);
+const client = new PostgrestClient(baseUrl: string, apiKey: string);
 ```
 
 #### Methods
 
-- `auth(token: string)`: Update the authentication token
-- `from(tableName: string)`: Query the specified table in the public schema
-- `schema(schemaName: string).from(tableName: string)`: Query the specified table in a custom schema
+- `auth(apiKey: string)`: Update the authentication token
+- `from(tableName: string)`: Query the specified table
 - `rpc(functionName: string)`: Call a PostgreSQL stored procedure
-- `schema(schemaName: string).rpc(functionName: string)`: Call a PostgreSQL stored procedure in a custom schema
+
+### SupabaseClient
+
+A specialized client for Supabase backend.
+
+```typescript
+const client = new SupabaseClient(baseUrl: string, anonKey: string, userToken?: string);
+```
+
+#### Methods
+
+- `auth(anonKey: string, userToken?: string)`: Update the authentication tokens
+- `from(tableName: string)`: Query the specified table
+- `rpc(functionName: string)`: Call a PostgreSQL stored procedure
 
 ### QueryBuilder
 
@@ -150,20 +162,20 @@ The builder for constructing database queries with various filters.
 
 ```typescript
 // Get all users
-const { data: users } = client.from("users").select().execute();
+const { success, data: users } = client.from("users").select().execute();
 
 // Get specific columns
-const { data } = client.from("users").select("id, username, email").execute();
+const { success, data } = client.from("users").select("id, username, email").execute();
 
 // Get a single user
-const { data: user } = client.from("users").eq("id", 123).single();
+const { success, data: user } = client.from("users").eq("id", 123).single();
 ```
 
 #### Inserting Data
 
 ```typescript
 // Insert a single record
-const { data, error } = client
+const { success, data, error } = client
   .from("users")
   .insert({
     username: "newuser",
@@ -172,7 +184,7 @@ const { data, error } = client
   });
 
 // Insert multiple records
-const { data, error } = client
+const { success, data, error } = client
   .from("products")
   .insert([
     { name: "Product 1", price: 29.99 },
@@ -184,13 +196,13 @@ const { data, error } = client
 
 ```typescript
 // Update a record
-const { data, error } = client
+const { success, data, error } = client
   .from("users")
   .eq("id", 123)
   .update({ status: "active", last_login: os.time() });
 
 // Update with returning minimal data
-const { data, error } = client
+const { success, data, error } = client
   .from("products")
   .eq("id", 456)
   .update(
@@ -203,13 +215,13 @@ const { data, error } = client
 
 ```typescript
 // Delete records
-const { data, error } = client
+const { success, data, error } = client
   .from("temp_logs")
   .lt("created_at", os.time() - 86400) // Older than 1 day
   .delete();
 
 // Delete with count
-const { data, error, count } = client
+const { success, data, error, count } = client
   .from("archived_items")
   .eq("status", "expired")
   .delete({ count: "exact" });
@@ -219,7 +231,7 @@ const { data, error, count } = client
 
 ```typescript
 // Upsert a record (insert if not exists, update if exists)
-const { data, error } = client
+const { success, data, error } = client
   .from("profiles")
   .upsert(
     { user_id: 123, username: "updated_user", bio: "New bio" },
@@ -231,33 +243,33 @@ const { data, error } = client
 
 ```typescript
 // Basic filters
-const { data } = client
+const { success, data } = client
   .from("products")
   .gte("price", 100)
   .lt("price", 200)
   .execute();
 
 // AND conditions are applied by default
-const { data: activeExpensiveProducts } = client
+const { success, data: activeExpensiveProducts } = client
   .from("products")
   .eq("active", true)
   .gt("price", 100)
   .execute();
 
 // OR conditions
-const { data } = client
+const { success, data } = client
   .from("products")
   .or((f) => f.eq("category", "electronics"), (f) => f.eq("category", "computers"))
   .execute();
 
 // Complex filtering with NOT
-const { data } = client
+const { success, data } = client
   .from("products")
   .not(f => f.eq("status", "discontinued"))
   .execute();
 
 // Full text search
-const { data } = client
+const { success, data } = client
   .from("articles")
   .fts("content", "search terms", { language: "english" })
   .execute();
@@ -267,33 +279,33 @@ const { data } = client
 
 ```typescript
 // Limit and offset
-const { data: page1 } = client.from("products").limit(20).execute();
-const { data: page2 } = client.from("products").limit(20).offset(20).execute();
+const { success, data: page1 } = client.from("products").limit(20).execute();
+const { success, data: page2 } = client.from("products").limit(20).offset(20).execute();
 
 // Range based pagination
-const { data } = client.from("products").range(0, 9).execute(); // First 10 items
+const { success, data } = client.from("products").range(0, 9).execute(); // First 10 items
 ```
 
 #### Ordering
 
 ```typescript
 // Order by a column (ascending by default)
-const { data } = client.from("products").order("price").execute();
+const { success, data } = client.from("products").order("price").execute();
 
 // Descending order
-const { data } = client
+const { success, data } = client
   .from("products")
   .order("price", { ascending: false })
   .execute();
 
 // Order with null handling
-const { data } = client
+const { success, data } = client
   .from("products")
   .order("price", { ascending: true, nullsFirst: false })
   .execute();
 
 // Multiple ordering criteria
-const { data } = client
+const { success, data } = client
   .from("products")
   .order("category")
   .order("price", { ascending: false })
@@ -304,13 +316,13 @@ const { data } = client
 
 ```typescript
 // Find records where the tags array contains specific values
-const { data } = client
+const { success, data } = client
   .from("posts")
   .cs("tags", ["important", "announcement"])
   .execute();
 
 // Find records where the post tags overlap with a set of tags
-const { data } = client
+const { success, data } = client
   .from("posts")
   .ov("tags", ["tutorial", "guide"])
   .execute();
@@ -320,12 +332,12 @@ const { data } = client
 
 ```typescript
 // Complete error handling
-const { data, error, status, statusMessage } = client
+const { success, data, error, status, statusMessage } = client
   .from("users")
   .select("id, username")
   .execute();
 
-if (error) {
+if (!success) {
   warn(`Error ${status} ${statusMessage}: ${error}`);
 } else {
   print(`Successfully fetched ${data?.size() || 0} users`);
@@ -333,14 +345,19 @@ if (error) {
 }
 ```
 
-### Using Custom Schema
+### Using Supabase Client
 
 ```typescript
-// Query from a custom schema
-const { data } = client
-  .schema("private")
-  .from("employees")
-  .select("id, name, department, salary")
+// Create a new Supabase client
+const client = new SupabaseClient('https://your-supabase-instance.supabase.co', 'your-anon-key');
+
+// You can update tokens as needed
+client.auth('updated-anon-key', 'user-token');
+
+// Query data just like with PostgrestClient
+const { success, data, error } = client
+  .from('users')
+  .select('id, username, email')
   .execute();
 ```
 
@@ -350,6 +367,8 @@ All query methods return a response with the following structure:
 
 ```typescript
 interface ExecuteResponse<T> {
+  // Whether the request was successful
+  success: boolean;
   // Response data if successful
   data: T | undefined;
   // Error message if failed
