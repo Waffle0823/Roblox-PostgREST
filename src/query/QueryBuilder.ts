@@ -5,7 +5,6 @@ import FilterBuilder, { FilterBuilderParam } from "./FilterBuilder";
 /**
  * Parameter structure used for query builder operations
  */
-
 interface QueryBuilderParam {
 	/** Column name for the parameter */
 	column: string;
