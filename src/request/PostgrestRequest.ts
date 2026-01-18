@@ -15,11 +15,11 @@ export interface PostgrestResponse<T> {
 	Body: T;
 }
 
-export default class PostgrestRequest {
+export default class PostgrestRequest<T extends BackendType> {
 	constructor(
 		private baseUrl: string,
-		private authorization: Authorization,
 		private backendType: BackendType,
+		private authorization: Authorization<T>,
 	) {}
 
 	public request<T = unknown>(
@@ -29,16 +29,7 @@ export default class PostgrestRequest {
 		options?: RequestOptions,
 	): PostgrestResponse<T> {
 		// TODO: Validate path
-
-		let url;
-		switch (this.backendType) {
-			case BackendType.vanilla:
-				url = `${this.baseUrl}/${path}`;
-				break;
-			case BackendType.supabase:
-				url = `${this.baseUrl}/rest/v1/${path}`;
-				break;
-		}
+		const url = `${this.baseUrl}/${path}`;
 
 		const headers: Record<string, string> = {};
 
@@ -46,7 +37,7 @@ export default class PostgrestRequest {
 			setContentType(headers);
 		}
 
-		setAuthorization(headers, this.authorization);
+		setAuthorization(headers, this.authorization, this.backendType);
 
 		if (options?.accept !== undefined) {
 			setAccept(headers, options.accept);

@@ -1,5 +1,5 @@
 import PostgrestRequest from "../request/PostgrestRequest";
-import { Authorization } from "../request/Types";
+import { Authorization, BackendType } from "../request/Types";
 import FilterBuilder, { FilterBuilderParam } from "./FilterBuilder";
 
 /**
@@ -33,6 +33,8 @@ interface ExecuteOptions {
  * Response structure for all query operations
  */
 export interface ExecuteResponse<T> {
+	/** Whether the request was successful */
+	success: boolean;
 	/** Response data if successful */
 	data: T | undefined;
 	/** Error message if failed */
@@ -59,27 +61,27 @@ enum PaginationMethod {
  */
 
 // Base type for the builder without pagination methods
-type QueryBuilderWithoutPagination = Omit<QueryBuilder, "limit" | "offset" | "range"> & {
-	limit(count: number): QueryBuilderWithLimitOffset;
-	offset(count: number): QueryBuilderWithLimitOffset;
-	range(from: number, to: number): QueryBuilderWithRange;
+type QueryBuilderWithoutPagination<T extends BackendType> = Omit<QueryBuilder<T>, "limit" | "offset" | "range"> & {
+	limit(count: number): QueryBuilderWithLimitOffset<T>;
+	offset(count: number): QueryBuilderWithLimitOffset<T>;
+	range(from: number, to: number): QueryBuilderWithRange<T>;
 };
 
 // Type when limit or offset has been called
-type QueryBuilderWithLimitOffset = Omit<QueryBuilder, "range"> & {
-	limit(count: number): QueryBuilderWithLimitOffset;
-	offset(count: number): QueryBuilderWithLimitOffset;
+type QueryBuilderWithLimitOffset<T extends BackendType> = Omit<QueryBuilder<T>, "range"> & {
+	limit(count: number): QueryBuilderWithLimitOffset<T>;
+	offset(count: number): QueryBuilderWithLimitOffset<T>;
 };
 
 // Type when range has been called
-type QueryBuilderWithRange = Omit<QueryBuilder, "limit" | "offset"> & {
-	range(from: number, to: number): QueryBuilderWithRange;
+type QueryBuilderWithRange<T extends BackendType> = Omit<QueryBuilder<T>, "limit" | "offset"> & {
+	range(from: number, to: number): QueryBuilderWithRange<T>;
 };
 
 /**
  * Type for a query builder that can perform select operations
  */
-export type SelectQueryBuilder = QueryBuilderWithoutPagination & {
+export type SelectQueryBuilder<T extends BackendType> = QueryBuilderWithoutPagination<T> & {
 	execute<T = unknown>(options?: ExecuteOptions): ExecuteResponse<T[]>;
 	single<T = unknown>(): ExecuteResponse<T>;
 	maybeSingle<T = unknown>(): ExecuteResponse<T>;
@@ -88,7 +90,7 @@ export type SelectQueryBuilder = QueryBuilderWithoutPagination & {
 /**
  * Type for a query builder that can perform mutation operations
  */
-export type MutationQueryBuilder = QueryBuilderWithoutPagination & {
+export type MutationQueryBuilder<T extends BackendType> = QueryBuilderWithoutPagination<T> & {
 	insert<T = unknown>(
 		values: Record<string, unknown> | Record<string, unknown>[],
 		options?: ExecuteOptions,
@@ -105,6 +107,8 @@ export type MutationQueryBuilder = QueryBuilderWithoutPagination & {
  * QueryBuilder provides a fluent interface for constructing SQL queries against a PostgreSQL database via PostgREST.
  * It supports both read operations (SELECT) and write operations (INSERT, UPDATE, DELETE, UPSERT).
  *
+ * @template T The type of the backend
+ *
  * The builder allows chaining filter conditions and finally executing an operation:
  *
  * ```typescript
@@ -116,7 +120,9 @@ export type MutationQueryBuilder = QueryBuilderWithoutPagination & {
  * client.from('users').eq('id', 123).delete();
  * ```
  */
-export default class QueryBuilder implements QueryBuilderWithoutPagination, SelectQueryBuilder, MutationQueryBuilder {
+export default class QueryBuilder<T extends BackendType>
+	implements QueryBuilderWithoutPagination<T>, SelectQueryBuilder<T>, MutationQueryBuilder<T>
+{
 	/** Filter parameters for the query */
 	private params: QueryBuilderParam[] = [];
 
@@ -142,22 +148,24 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	private paginationMethod: PaginationMethod = PaginationMethod.None;
 
 	/** Request handler for making HTTP requests to PostgREST */
-	private postgrestRequest: PostgrestRequest;
+	private postgrestRequest: PostgrestRequest<T>;
 
 	/**
 	 * Creates a new QueryBuilder instance
 	 * @param baseUrl Base URL for the PostgREST API
-	 * @param token Authentication token for the PostgREST API
+	 * @param backendType Backend type for the PostgREST API
+	 * @param authorization Authorization object for the PostgREST API
 	 * @param schema Database schema to query
 	 * @param tableName Table name to query
 	 */
 	constructor(
 		private baseUrl: string,
-		private authorization: Authorization,
+		private backendType: T,
+		private authorization: Authorization<T>,
 		private schema: string,
 		private tableName: string,
 	) {
-		this.postgrestRequest = new PostgrestRequest(this.baseUrl, this.authorization);
+		this.postgrestRequest = new PostgrestRequest<T>(this.baseUrl, this.backendType, this.authorization);
 	}
 
 	/**
@@ -165,7 +173,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param columns Comma-separated column names or * for all columns
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public select(columns: string = "*"): QueryBuilder {
+	public select(columns: string = "*"): QueryBuilder<T> {
 		this.selectColumns = columns;
 		return this;
 	}
@@ -176,7 +184,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param options Options for ordering: ascending (true/false) and nullsFirst (true/false)
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }): QueryBuilder {
+	public order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }): QueryBuilder<T> {
 		const ascending = options?.ascending ?? true;
 		const nullsFirst = options?.nullsFirst;
 
@@ -194,13 +202,13 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param count Maximum number of rows to return
 	 * @returns The QueryBuilder instance with limit/offset pagination methods
 	 */
-	public limit(count: number): QueryBuilderWithLimitOffset {
+	public limit(count: number): QueryBuilderWithLimitOffset<T> {
 		if (this.paginationMethod === PaginationMethod.Range) {
 			error("Cannot use limit after range. Use either limit/offset or range.");
 		}
 		this.paginationMethod = PaginationMethod.LimitOffset;
 		this.limitValue = count;
-		return this as unknown as QueryBuilderWithLimitOffset;
+		return this as unknown as QueryBuilderWithLimitOffset<T>;
 	}
 
 	/**
@@ -208,13 +216,13 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param count Number of rows to skip
 	 * @returns The QueryBuilder instance with limit/offset pagination methods
 	 */
-	public offset(count: number): QueryBuilderWithLimitOffset {
+	public offset(count: number): QueryBuilderWithLimitOffset<T> {
 		if (this.paginationMethod === PaginationMethod.Range) {
 			error("Cannot use offset after range. Use either limit/offset or range.");
 		}
 		this.paginationMethod = PaginationMethod.LimitOffset;
 		this.offsetValue = count;
-		return this as unknown as QueryBuilderWithLimitOffset;
+		return this as unknown as QueryBuilderWithLimitOffset<T>;
 	}
 
 	/**
@@ -223,14 +231,14 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param to Ending index (inclusive)
 	 * @returns The QueryBuilder instance with range pagination methods
 	 */
-	public range(from: number, to: number): QueryBuilderWithRange {
+	public range(from: number, to: number): QueryBuilderWithRange<T> {
 		if (this.paginationMethod === PaginationMethod.LimitOffset) {
 			error("Cannot use range after limit or offset. Use either limit/offset or range.");
 		}
 		this.paginationMethod = PaginationMethod.Range;
 		this.rangeStart = from;
 		this.rangeEnd = to;
-		return this as unknown as QueryBuilderWithRange;
+		return this as unknown as QueryBuilderWithRange<T>;
 	}
 
 	/**
@@ -239,7 +247,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to compare against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public eq(column: string, value: unknown): QueryBuilder {
+	public eq(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.eq(column, value);
 		this.params.push(filterBuilder._get());
@@ -253,7 +261,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to compare against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public gt(column: string, value: unknown): QueryBuilder {
+	public gt(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.gt(column, value);
 		this.params.push(filterBuilder._get());
@@ -267,7 +275,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to compare against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public gte(column: string, value: unknown): QueryBuilder {
+	public gte(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.gte(column, value);
 		this.params.push(filterBuilder._get());
@@ -281,7 +289,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to compare against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public lt(column: string, value: unknown): QueryBuilder {
+	public lt(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.lt(column, value);
 		this.params.push(filterBuilder._get());
@@ -295,7 +303,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to compare against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public lte(column: string, value: unknown): QueryBuilder {
+	public lte(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.lte(column, value);
 		this.params.push(filterBuilder._get());
@@ -309,7 +317,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to compare against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public neq(column: string, value: unknown): QueryBuilder {
+	public neq(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.neq(column, value);
 		this.params.push(filterBuilder._get());
@@ -323,7 +331,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Pattern to match against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public like(column: string, value: unknown): QueryBuilder {
+	public like(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.like(column, value);
 		this.params.push(filterBuilder._get());
@@ -337,7 +345,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Pattern to match against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public ilike(column: string, value: unknown): QueryBuilder {
+	public ilike(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.ilike(column, value);
 		this.params.push(filterBuilder._get());
@@ -350,7 +358,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param values Object with column names as keys and values to match
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public match(values: Record<string, unknown>): QueryBuilder {
+	public match(values: Record<string, unknown>): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.match(values);
 		this.params.push(filterBuilder._get());
@@ -363,7 +371,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param values Object with column names as keys and values to match
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public imatch(values: Record<string, unknown>): QueryBuilder {
+	public imatch(values: Record<string, unknown>): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.imatch(values);
 		this.params.push(filterBuilder._get());
@@ -377,7 +385,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Array of values to check against
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public in(column: string, value: unknown[]): QueryBuilder {
+	public in(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.in(column, value);
 		this.params.push(filterBuilder._get());
@@ -391,7 +399,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Value to check (undefined for NULL, boolean for TRUE/FALSE)
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public is(column: string, value: undefined | boolean): QueryBuilder {
+	public is(column: string, value: undefined | boolean): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.is(column, value);
 		this.params.push(filterBuilder._get());
@@ -402,7 +410,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	/**
 	 * @deprecated This method is rarely used. Consider using other comparison methods instead.
 	 */
-	public isdistinct(column: string, value: unknown): QueryBuilder {
+	public isdistinct(column: string, value: unknown): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.isdistinct(column, value);
 		this.params.push(filterBuilder._get());
@@ -410,7 +418,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public fts(column: string, query: string, options?: { language?: string }): QueryBuilder {
+	public fts(column: string, query: string, options?: { language?: string }): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.fts(column, query, options);
 		this.params.push(filterBuilder._get());
@@ -418,7 +426,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public plfts(column: string, query: string, options?: { language?: string }): QueryBuilder {
+	public plfts(column: string, query: string, options?: { language?: string }): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.plfts(column, query, options);
 		this.params.push(filterBuilder._get());
@@ -426,7 +434,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public phfts(column: string, query: string, options?: { language?: string }): QueryBuilder {
+	public phfts(column: string, query: string, options?: { language?: string }): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.phfts(column, query, options);
 		this.params.push(filterBuilder._get());
@@ -434,7 +442,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public wfts(column: string, query: string, options?: { language?: string }): QueryBuilder {
+	public wfts(column: string, query: string, options?: { language?: string }): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.wfts(column, query, options);
 		this.params.push(filterBuilder._get());
@@ -442,7 +450,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public cs(column: string, value: unknown[]): QueryBuilder {
+	public cs(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.cs(column, value);
 		this.params.push(filterBuilder._get());
@@ -450,7 +458,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public cd(column: string, value: unknown[]): QueryBuilder {
+	public cd(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.cd(column, value);
 		this.params.push(filterBuilder._get());
@@ -458,7 +466,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public ov(column: string, value: unknown[]): QueryBuilder {
+	public ov(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.ov(column, value);
 		this.params.push(filterBuilder._get());
@@ -466,7 +474,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public sl(column: string, value: unknown[]): QueryBuilder {
+	public sl(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.sl(column, value);
 		this.params.push(filterBuilder._get());
@@ -474,7 +482,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public sr(column: string, value: unknown[]): QueryBuilder {
+	public sr(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.sr(column, value);
 		this.params.push(filterBuilder._get());
@@ -482,7 +490,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public nxr(column: string, value: unknown[]): QueryBuilder {
+	public nxr(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.nxr(column, value);
 		this.params.push(filterBuilder._get());
@@ -490,7 +498,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public nxl(column: string, value: unknown[]): QueryBuilder {
+	public nxl(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.nxl(column, value);
 		this.params.push(filterBuilder._get());
@@ -498,7 +506,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		return this;
 	}
 
-	public adj(column: string, value: unknown[]): QueryBuilder {
+	public adj(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.adj(column, value);
 		this.params.push(filterBuilder._get());
@@ -511,7 +519,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param fn Function that defines a filter condition to negate
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public not(fn: (f: FilterBuilder) => void): QueryBuilder {
+	public not(fn: (f: FilterBuilder) => void): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		fn(filterBuilder);
 		const param = filterBuilder._get();
@@ -530,7 +538,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param fns Functions that define filter conditions to combine with OR
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public or(...fns: ((f: FilterBuilder) => void)[]): QueryBuilder {
+	public or(...fns: ((f: FilterBuilder) => void)[]): QueryBuilder<T> {
 		const children = fns.map((fn) => {
 			const filterBuilder = new FilterBuilder();
 			fn(filterBuilder);
@@ -552,7 +560,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Array of values that must all be present
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public inAll(column: string, value: unknown[]): QueryBuilder {
+	public inAll(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.inAll(column, value);
 		this.params.push(filterBuilder._get());
@@ -566,7 +574,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 	 * @param value Array of values where at least one must be present
 	 * @returns The QueryBuilder instance for chaining
 	 */
-	public inAny(column: string, value: unknown[]): QueryBuilder {
+	public inAny(column: string, value: unknown[]): QueryBuilder<T> {
 		const filterBuilder = new FilterBuilder();
 		filterBuilder.inAny(column, value);
 		this.params.push(filterBuilder._get());
@@ -609,7 +617,11 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			params.push(`offset=${this.offsetValue}`);
 		}
 
-		return params.size() > 0 ? `${this.tableName}?${params.join("&")}` : this.tableName;
+		let path = params.size() > 0 ? `${this.tableName}?${params.join("&")}` : this.tableName;
+		if (this.backendType === "supabase") {
+			path = `rest/v1/${path}`;
+		}
+		return path;
 	}
 
 	/**
@@ -709,6 +721,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			}
 
 			return {
+				success: false,
 				data: undefined,
 				error: errorMessage,
 				count,
@@ -718,6 +731,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		}
 
 		return {
+			success: true,
 			data: response.Body,
 			error: undefined,
 			count,
@@ -787,7 +801,13 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		const isValuesArray =
 			typeOf(values) === "table" && typeOf((values as Record<string | number, unknown>)[0]) !== "nil";
 		const body = isValuesArray ? { data: values as Record<string, unknown>[] } : values;
-		const response = this.postgrestRequest.request<T>("POST", this.tableName, body as Record<string, unknown>, {
+
+		let path = this.tableName;
+		if (this.backendType === "supabase") {
+			path = `rest/v1/${path}`;
+		}
+
+		const response = this.postgrestRequest.request<T>("POST", path, body as Record<string, unknown>, {
 			accept: "application/json",
 			prefer,
 		});
@@ -811,6 +831,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			}
 
 			return {
+				success: false,
 				data: undefined,
 				error: errorMessage,
 				count,
@@ -820,6 +841,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		}
 
 		return {
+			success: true,
 			data: response.Body,
 			error: undefined,
 			count,
@@ -869,6 +891,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			}
 
 			return {
+				success: false,
 				data: undefined,
 				error: errorMessage,
 				count,
@@ -878,6 +901,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		}
 
 		return {
+			success: true,
 			data: response.Body,
 			error: undefined,
 			count,
@@ -926,6 +950,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			}
 
 			return {
+				success: false,
 				data: undefined,
 				error: errorMessage,
 				count,
@@ -935,6 +960,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		}
 
 		return {
+			success: true,
 			data: response.Body,
 			error: undefined,
 			count,
@@ -966,7 +992,13 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			queryParams.push(`on_conflict=${options.onConflict}`);
 		}
 
-		const path = queryParams.size() > 0 ? `${this.tableName}?${queryParams.join("&")}` : this.tableName;
+		// Construct the basic path
+		let path = queryParams.size() > 0 ? `${this.tableName}?${queryParams.join("&")}` : this.tableName;
+
+		// For Supabase backend, prepend /rest/v1/ to the path
+		if (this.backendType === "supabase") {
+			path = `rest/v1/${path}`;
+		}
 
 		const isValuesArray =
 			typeOf(values) === "table" && typeOf((values as Record<string | number, unknown>)[0]) !== "nil";
@@ -995,6 +1027,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 			}
 
 			return {
+				success: false,
 				data: undefined,
 				error: errorMessage,
 				count,
@@ -1004,6 +1037,7 @@ export default class QueryBuilder implements QueryBuilderWithoutPagination, Sele
 		}
 
 		return {
+			success: true,
 			data: response.Body,
 			error: undefined,
 			count,

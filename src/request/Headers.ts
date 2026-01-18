@@ -4,17 +4,20 @@ export function setContentType(headers: Headers) {
 	headers["Content-Type"] = "application/json";
 }
 
-export function setAuthorization(headers: Headers, authorization: Authorization) {
-	switch (authorization.type) {
-		case BackendType.vanilla:
-			headers["Authorization"] = `Bearer ${authorization.apiKey}`;
-			break;
-		case BackendType.supabase:
-			headers["apikey"] = authorization.anonKey;
-			if (authorization.userToken !== undefined && authorization.userToken !== "") {
-				headers["Authorization"] = `Bearer ${authorization.userToken}`;
-			}
-			break;
+export function setAuthorization(
+	headers: Headers,
+	authorization: Authorization<BackendType>,
+	backendType: BackendType,
+) {
+	if (backendType === "vanilla") {
+		const vanillaAuth = authorization as unknown as Authorization<"vanilla">;
+		headers["Authorization"] = `Bearer ${vanillaAuth.apiKey}`;
+	} else if (backendType === "supabase") {
+		const supabaseAuth = authorization as unknown as Authorization<"supabase">;
+		headers["apikey"] = supabaseAuth.anonKey;
+		if (supabaseAuth.userToken !== undefined && supabaseAuth.userToken !== "") {
+			headers["Authorization"] = `Bearer ${supabaseAuth.userToken}`;
+		}
 	}
 }
 

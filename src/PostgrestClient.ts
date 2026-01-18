@@ -5,14 +5,12 @@ import RPCBuilder from "./rpc/RPCBuilder";
 /**
  * Base class for PostgREST clients
  */
-class ClientBase {
-	protected baseUrl: string;
-	protected authorization: Authorization;
-
-	constructor(baseUrl: string, authorization: Authorization) {
-		this.baseUrl = baseUrl;
-		this.authorization = authorization;
-	}
+class ClientBase<T extends BackendType> {
+	constructor(
+		protected baseUrl: string,
+		private backendType: T,
+		protected authorization: Authorization<T>,
+	) {}
 
 	/**
 	 * Selects a specific schema to operate on
@@ -28,7 +26,7 @@ class ClientBase {
 			 */
 			from: (tableName: string) => {
 				// TODO: Handle authorization
-				return new QueryBuilder(this.baseUrl, this.authorization, schema, tableName);
+				return new QueryBuilder<T>(this.baseUrl, this.backendType, this.authorization, schema, tableName);
 			},
 			/**
 			 * Creates an RPCBuilder for calling a stored procedure
@@ -49,7 +47,7 @@ class ClientBase {
 	 * @returns A QueryBuilder instance configured for the table
 	 */
 	public from(tableName: string) {
-		return new QueryBuilder(this.baseUrl, this.authorization, "public", tableName);
+		return new QueryBuilder<T>(this.baseUrl, this.backendType, this.authorization, "public", tableName);
 	}
 
 	/**
@@ -67,22 +65,22 @@ class ClientBase {
  * PostgrestClient provides a simplified interface to interact with a PostgreSQL database through a PostgREST API.
  * This client allows for querying tables and executing stored procedures.
  */
-export class PostgrestClient extends ClientBase {
+export class PostgrestClient extends ClientBase<"vanilla"> {
 	/**
 	 * Creates a new PostgrestClient instance
 	 * @param baseUrl Base URL for the PostgREST API
 	 * @param apiKey API key for the PostgREST API
 	 */
 	constructor(baseUrl: string, apiKey: string) {
-		super(baseUrl, { type: BackendType.vanilla, apiKey });
+		super(baseUrl, "vanilla", { apiKey: apiKey });
 	}
 
 	/**
 	 * Updates the authentication token used for requests
 	 * @param token New authentication token for the PostgREST API
 	 */
-	public auth(token: string): void {
-		this.authorization = { type: BackendType.vanilla, apiKey: token };
+	public auth(apiKey: string): void {
+		this.authorization = { apiKey: apiKey };
 	}
 }
 
@@ -90,7 +88,7 @@ export class PostgrestClient extends ClientBase {
  * SupabaseClient provides a simplified interface to interact with a PostgreSQL database through a PostgREST API.
  * This client allows for querying tables and executing stored procedures.
  */
-export class SupabaseClient extends ClientBase {
+export class SupabaseClient extends ClientBase<"supabase"> {
 	/**
 	 * Creates a new SupabaseClient instance
 	 * @param baseUrl Base URL for the PostgREST API
@@ -98,7 +96,7 @@ export class SupabaseClient extends ClientBase {
 	 * @param userToken User token for the PostgREST API
 	 */
 	constructor(baseUrl: string, anonKey: string, userToken?: string) {
-		super(baseUrl, { type: BackendType.supabase, anonKey, userToken });
+		super(baseUrl, "supabase", { anonKey: anonKey, userToken: userToken });
 	}
 
 	/**
@@ -107,6 +105,6 @@ export class SupabaseClient extends ClientBase {
 	 * @param userToken New user token for the PostgREST API
 	 */
 	public auth(anonKey: string, userToken?: string): void {
-		this.authorization = { type: BackendType.supabase, anonKey, userToken };
+		this.authorization = { anonKey: anonKey, userToken: userToken };
 	}
 }
