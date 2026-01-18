@@ -13,41 +13,12 @@ class ClientBase<T extends BackendType> {
 	) {}
 
 	/**
-	 * Selects a specific schema to operate on
-	 * @param schema The name of the schema to use
-	 * @returns An object with methods for operating on the selected schema
-	 */
-	public schema(schema: string) {
-		return {
-			/**
-			 * Creates a QueryBuilder for the specified table
-			 * @param tableName The name of the table to query
-			 * @returns A QueryBuilder instance configured for the table
-			 */
-			from: (tableName: string) => {
-				// TODO: Handle authorization
-				return new QueryBuilder<T>(this.baseUrl, this.backendType, this.authorization, schema, tableName);
-			},
-			/**
-			 * Creates an RPCBuilder for calling a stored procedure
-			 * @unimplemented
-			 * @param functionName The name of the stored procedure to call
-			 * @returns An RPCBuilder instance configured for the stored procedure
-			 */
-			rpc: (functionName: string) => {
-				//TODO: Handle authorization
-				return new RPCBuilder(this.baseUrl, this.authorization, schema, functionName);
-			},
-		};
-	}
-
-	/**
 	 * Creates a QueryBuilder for the specified table
 	 * @param tableName The name of the table to query
 	 * @returns A QueryBuilder instance configured for the table
 	 */
 	public from(tableName: string) {
-		return new QueryBuilder<T>(this.baseUrl, this.backendType, this.authorization, "public", tableName);
+		return new QueryBuilder<T>(this.baseUrl, this.backendType, this.authorization, tableName);
 	}
 
 	/**
@@ -57,7 +28,7 @@ class ClientBase<T extends BackendType> {
 	 * @returns An RPCBuilder instance configured for the stored procedure
 	 */
 	public rpc(functionName: string) {
-		return new RPCBuilder(this.baseUrl, this.authorization, "public", functionName);
+		return new RPCBuilder<T>(this.baseUrl, this.authorization, functionName);
 	}
 }
 
