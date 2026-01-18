@@ -14,7 +14,7 @@
   },
   "keywords": ["roblox", "postgrest", "database", "rest", "api", "rbxts", "roblox-ts"],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
     "url": "https://gitlab.waffly.xyz/rbxts/roblox-postgrest/issues"
